@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STAFF
+  BOSS
+}
+enum Kategori {
+  PENTING
+  ON_DEMAND
+}
+enum Ketahanan {
+  AWET
+  SEGAR
+}
+enum MoveType {
+  IN
+  OUT
+  RETURN
+  WASTE
+  ADJUST
+}
+enum PengambilanStatus {
+  OPEN
+  CLOSED
+}
+enum SisaStatus {
+  AKTIF
+  HABIS
+  TERLAMBAT
+  WASTE
+  DIPERPANJANG
+}
+
+model User {
+  id          Int              @id @default(autoincrement())
+  nama        String
+  pinHash     String
+  role        Role             @default(STAFF)
+  aktif          Boolean          @default(true)
+  gagalN         Int              @default(0)
+  terkunciSampai DateTime?
+  pengambilan Pengambilan[]
+  movements   StockMovement[]
+  opnames     Opname[]
+  restocks    Restock[]
+  keputusan   SisaStok[]       @relation("Keputusan")
+  pesanan     PesananBelanja[]
+}
+
+model BahanBaku {
+  id           Int             @id @default(autoincrement())
+  nama         String
+  jenis        String
+  kategori     Kategori        @default(PENTING)
+  ketahanan    Ketahanan       @default(AWET)
+  satuan       String
+  stokMinimum  Decimal         @default(0) @db.Decimal(12, 3)
+  stokTotal    Decimal         @default(0) @db.Decimal(12, 3) // cache: batch + sisa
+  maksHariSisa Int?            // SEGAR: 3, AWET: null
+  rawanOpname  Boolean         @default(false)
+  tokos        BahanToko[]
+  restockItems RestockItem[]
+  pengambilan  Pengambilan[]
+  sisa         SisaStok[]
+  movements    StockMovement[]
+  opnames      Opname[]
+}
+
+model Toko {
+  id       Int         @id @default(autoincrement())
+  nama     String
+  alamat   String?
+  linkToko String?
+  bahan    BahanToko[]
+  restocks Restock[]
+}
+
+model BahanToko {
+  id      Int       @id @default(autoincrement())
+  bahanId Int
+  tokoId  Int
+  bahan   BahanBaku @relation(fields: [bahanId], references: [id])
+  toko    Toko      @relation(fields: [tokoId], references: [id])
+
+  @@unique([bahanId, tokoId])
+}
+
+model Restock {
+  id      Int           @id @default(autoincrement())
+  tanggal DateTime      @default(now())
+  tokoId  Int
+  userId  Int
+  toko    Toko          @relation(fields: [tokoId], references: [id])
+  user    User          @relation(fields: [userId], references: [id])
+  items   RestockItem[]
+}
+
+// satu baris = satu batch gudang (dasar FEFO)
+model RestockItem {
+  id            Int       @id @default(autoincrement())
+  restockId     Int
+  bahanId       Int
+  jumlah        Decimal   @db.Decimal(12, 3)
+  jumlahTersisa Decimal   @db.Decimal(12, 3)
+  harga         Decimal?  @db.Decimal(14, 2)
+  expiredAt     DateTime?
+  restock       Restock   @relation(fields: [restockId], references: [id])
+  bahan         BahanBaku @relation(fields: [bahanId], references: [id])
+
+  @@index([bahanId, expiredAt])
+}
+
+model Pengambilan {
+  id            Int               @id @default(autoincrement())
+  bahanId       Int
+  userId        Int
+  tanggal       DateTime          @default(now())
+  dariSisa      Decimal           @default(0) @db.Decimal(12, 3)
+  dariStokBiasa Decimal           @default(0) @db.Decimal(12, 3)
+  jumlahSisa    Decimal?          @db.Decimal(12, 3)
+  status        PengambilanStatus @default(OPEN)
+  closedAt      DateTime?
+  // bekal rantai sisa untuk tutup shift
+  tanggalAsal   DateTime?
+  indukSisaId   Int?
+  batchAsalLama Int?
+  batchAsalBaru Int?
+  bahan         BahanBaku         @relation(fields: [bahanId], references: [id])
+  user          User              @relation(fields: [userId], references: [id])
+  sisaHasil     SisaStok[]
+
+  @@index([status, tanggal])
+}
+
+model SisaStok {
+  id               Int          @id @default(autoincrement())
+  bahanId          Int
+  pengambilanId    Int?
+  indukId          Int?         // sisa sebelumnya (rantai)
+  batchAsalId      Int?         // RestockItem asal (telusur supplier)
+  jumlah           Decimal      @db.Decimal(12, 3)
+  tanggalAsal      DateTime     // diwariskan, TIDAK di-reset
+  batasPakai       DateTime?    // null = awet
+  status           SisaStatus   @default(AKTIF)
+  kodeStiker       String       @unique // baru setiap pengembalian
+  diputuskanOleh   Int?
+  catatanKeputusan String?
+  diputuskanAt     DateTime?
+  createdAt        DateTime     @default(now())
+  bahan            BahanBaku    @relation(fields: [bahanId], references: [id])
+  pengambilan      Pengambilan? @relation(fields: [pengambilanId], references: [id])
+  induk            SisaStok?    @relation("Rantai", fields: [indukId], references: [id])
+  anak             SisaStok[]   @relation("Rantai")
+  pemutus          User?        @relation("Keputusan", fields: [diputuskanOleh], references: [id])
+
+  @@index([bahanId, status, tanggalAsal])
+}
+
+model StockMovement {
+  id        Int       @id @default(autoincrement())
+  bahanId   Int
+  userId    Int
+  tipe      MoveType
+  jumlah    Decimal   @db.Decimal(12, 3)
+  catatan   String?
+  createdAt DateTime  @default(now())
+  bahan     BahanBaku @relation(fields: [bahanId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([bahanId, createdAt])
+}
+
+model Opname {
+  id           Int       @id @default(autoincrement())
+  bahanId      Int
+  userId       Int
+  tanggal      DateTime  @default(now())
+  jumlahFisik  Decimal   @db.Decimal(12, 3)
+  jumlahSistem Decimal   @db.Decimal(12, 3)
+  selisih      Decimal   @db.Decimal(12, 3)
+  bahan        BahanBaku @relation(fields: [bahanId], references: [id])
+  user         User      @relation(fields: [userId], references: [id])
+}
+
+model NotifikasiLog {
+  id        Int      @id @default(autoincrement())
+  bahanId   Int?
+  jenis     String
+  kunci     String   @unique // cegah kirim ganda
+  pesan     String
+  dikirimAt DateTime @default(now())
+}
+
+model PesananBelanja {
+  id      Int           @id @default(autoincrement())
+  tanggal DateTime      @default(now())
+  userId  Int
+  teks    String        // pesan lengkap untuk pembeli
+  user    User          @relation(fields: [userId], references: [id])
+  items   PesananItem[]
+}
+
+model PesananItem {
+  id        Int            @id @default(autoincrement())
+  pesananId Int
+  bahanId   Int
+  tokoId    Int
+  jumlah    Decimal        @db.Decimal(12, 3)
+  pesanan   PesananBelanja @relation(fields: [pesananId], references: [id])
+}
+
+model Pengaturan {
+  kunci String @id // contoh: kontak_pembeli
+  nilai String
+}
