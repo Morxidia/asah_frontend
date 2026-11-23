@@ -2,8 +2,8 @@
 
 Repositori tim A26-CS130 untuk aplikasi pengadaan bahan baku Sultaf Restaurant.
 Dokumen ini memusatkan rancangan integrasi Gen AI yang menjadi tanggung jawab
-Oktavian. **Saat ini branch ini baru berisi kontrak dan dokumentasi; layanan
-FastAPI, frontend, backend, model, dataset, dan deployment belum ada.**
+Oktavian. Branch ini sudah memiliki **prototipe FastAPI tanpa model terlatih**.
+Frontend, backend Express, data Sultaf, model AI, dan deployment belum ada.
 
 ## Masalah dan peran AI
 
@@ -35,7 +35,9 @@ estimasi. Data yang tidak tersedia tidak boleh diisi dengan angka rekaan.
 
 Spesifikasi OpenAPI 3.0 yang bisa diimpor ke Swagger/Postman:
 [docs/api-contract.json](docs/api-contract.json). Statusnya **usulan untuk
-disepakati Oktavian dan Gurat**, bukan bukti endpoint sudah berjalan.
+disepakati Oktavian dan Gurat**. Endpoint procurement sudah punya prototipe
+deterministik; endpoint intent dan sentimen saat ini mengembalikan `503`
+karena belum ada data maupun model terlatih.
 
 | Endpoint FastAPI | Tujuan | Prioritas |
 | --- | --- | --- |
@@ -54,6 +56,38 @@ Dokumen SRS yang lebih lama menyebut `/chat` dan `/predict`. Master Plan tech
 stack terbaru memberi nama endpoint `/api/v1/procurement/generate` dan
 `/api/v1/intent/route`; kontrak ini mengikuti nama terbaru. Tim Full-Stack
 perlu menyepakati apakah endpoint publik Express memakai nama yang sama.
+
+## Menjalankan prototipe lokal
+
+Jalankan dari akar repo dengan Python 3.11 atau lebih baru:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r ai_service/requirements.txt
+$env:GENAI_SERVICE_TOKEN = 'token-lokal-untuk-uji'
+python -m uvicorn ai_service.main:app --reload
+```
+
+Buka `http://localhost:8000/docs`, klik **Authorize**, lalu isi token lokal.
+Contoh request di [tests/fixtures/synthetic_request.json](tests/fixtures/synthetic_request.json)
+adalah **data fiktif untuk menguji alur**, bukan data, resep, harga, atau
+supplier Sultaf. Jangan memakai nilai contoh itu untuk keputusan belanja.
+
+Jalankan pengujian dari akar repo:
+
+```powershell
+python -m unittest discover -v
+```
+
+Prototipe `/procurement/generate` saat ini mencocokkan nama bahan atau menu
+yang ada dalam request, menghitung porsi dari resep yang dikirim, mengonversi
+`g`/`kg`/`ons` serta `ml`/`l`, dan memilih penawaran termurah yang satuannya
+bisa dikonversi. Jika jumlah, bahan, atau konversi tidak jelas, hasil diberi
+status `needs_clarification`. Jika harga tidak tersedia, estimasi bernilai
+`null`. Belum ada LLM, RAG, klasifikasi intent, guardrails semantik, audit DB,
+atau pemanggilan API pihak ketiga. Pemilihan supplier berdasar jarak belum
+tersedia karena kontrak belum memuat lokasi toko dan titik pembeli.
 
 ## Data dan evaluasi yang diperlukan
 
@@ -82,10 +116,11 @@ adalah rencana Side Quest. Pengerjaannya mengikuti kesiapan alur utama.
    `needs_clarification`, tanpa ID atau harga rekaan.
 3. Pesan kosong atau payload salah: `422`.
 4. Token layanan salah: `401`.
-5. Kuota habis, layanan gagal, atau lebih dari 15 detik: error yang jelas dan
-   UI beralih ke input manual.
-6. Pertanyaan di luar konteks: `out_of_scope`, tanpa `draft_items`.
+5. Setelah integrasi LLM: kuota habis, layanan gagal, atau lebih dari 15 detik
+   harus memberi error jelas dan UI beralih ke input manual.
+6. Setelah guardrails dibuat: pertanyaan di luar konteks memberi
+   `out_of_scope`, tanpa `draft_items`.
 
-Setelah FastAPI dibuat, cocokkan `/docs` dan `/openapi.json` milik layanan
-dengan kontrak ini. Isi tabel hasil model, URL live, serta hasil UAT hanya
-setelah bukti pengujian tersedia.
+Saat integrasi, cocokkan `/docs` dan `/openapi.json` milik layanan dengan
+kontrak ini. Isi tabel hasil model, URL live, serta hasil UAT hanya setelah
+bukti pengujian tersedia.
