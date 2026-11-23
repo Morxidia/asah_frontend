@@ -1,0 +1,299 @@
+openapi: 3.0.3
+info:
+  title: Sultaf Gen AI Service API
+  version: 0.1.0
+  description: |
+    Kontrak antara backend Express dan layanan Gen AI milik tim Okta.
+    Layanan ini menghasilkan draft dan tidak pernah menyimpan atau mengirim
+    permintaan belanja. Autentikasi pengguna dan penyimpanan tetap di Express.
+servers:
+  - url: http://localhost:8000
+    description: Layanan Gen AI lokal; ganti dengan GENAI_SERVICE_URL saat deploy.
+security:
+  - ServiceToken: []
+paths:
+  /chat:
+    post:
+      operationId: createShoppingDraft
+      summary: Ubah pesan koki menjadi draft belanja atau jawaban katalog
+      description: |
+        Express mengirim katalog yang berlaku saat request dibuat. Hanya item
+        dengan catalog_item_id dari katalog tersebut yang boleh masuk ke
+        draft_items. Jika nama, jumlah, atau spesifikasi ambigu, kembalikan
+        needs_clarification dan jelaskan yang perlu diperiksa pengguna.
+        Request ini tidak membuat order. Batas pemrosesan maksimal 15 detik.
+      tags: [Gen AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+            example:
+              message: 'Beli 2 kg kapulaga dan 1 kg kayu manis untuk besok'
+              catalog:
+                - id: 'rempah-001'
+                  name: Kapulaga
+                  unit: kg
+                  specification: Kapulaga hijau utuh
+                - id: 'rempah-002'
+                  name: Kayu manis
+                  unit: kg
+                  specification: Batang kering
+      responses:
+        '200':
+          description: Draft atau jawaban berhasil dibuat; tetap perlu ditinjau pengguna.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+              example:
+                outcome: draft_ready
+                intent: purchase_request
+                assistant_message: 'Periksa jumlah dan bahan sebelum mengirim permintaan.'
+                draft_items:
+                  - catalog_item_id: 'rempah-001'
+                    quantity: 2
+                    unit: kg
+                    note: ''
+                  - catalog_item_id: 'rempah-002'
+                    quantity: 1
+                    unit: kg
+                    note: ''
+                unmatched_mentions: []
+                source_catalog_item_ids: ['rempah-001', 'rempah-002']
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
+  /predict:
+    post:
+      operationId: classifyIntent
+      summary: Klasifikasikan intent pesan
+      description: |
+        Endpoint Gen AI untuk FR-14. Ini bukan endpoint prediksi stok Data Science.
+        Keputusan membuat permintaan belanja tetap di Express setelah pengguna
+        meninjau draft.
+      tags: [Gen AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PredictRequest'
+            example:
+              message: 'Kapulaga habis di dapur'
+      responses:
+        '200':
+          description: Intent berhasil diklasifikasikan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PredictResponse'
+              example:
+                intent: out_of_stock_report
+                confidence: 0.91
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
+components:
+  securitySchemes:
+    ServiceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+      description: Token layanan dari environment; hanya Express yang mengirimnya.
+  schemas:
+    Intent:
+      type: string
+      enum: [product_question, purchase_request, out_of_stock_report, other]
+    CatalogItem:
+      type: object
+      additionalProperties: false
+      required: [id, name, unit]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: ID bahan yang persis sama dengan ID di database Express.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 30
+          example: kg
+        specification:
+          type: string
+          maxLength: 500
+          description: Spesifikasi referensi; tidak boleh diubah oleh model.
+    ChatRequest:
+      type: object
+      additionalProperties: false
+      required: [message, catalog]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Pesan bebas dari koki; pangkas spasi dan tolak pesan kosong.
+        catalog:
+          type: array
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/CatalogItem'
+          description: Snapshot katalog aktif dari Express; ID item harus unik.
+    DraftItem:
+      type: object
+      additionalProperties: false
+      required: [catalog_item_id, quantity, unit, note]
+      properties:
+        catalog_item_id:
+          type: string
+          description: Harus cocok dengan salah satu catalog.id pada request.
+        quantity:
+          type: number
+          format: float
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+          description: null bila jumlah tidak disebutkan; UI meminta pengguna mengisinya.
+        unit:
+          type: string
+          description: Harus sama dengan catalog.unit untuk item terkait.
+        note:
+          type: string
+          maxLength: 500
+          description: Keterangan dari pesan koki; boleh berupa string kosong.
+    ChatResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - outcome
+        - intent
+        - assistant_message
+        - draft_items
+        - unmatched_mentions
+        - source_catalog_item_ids
+      properties:
+        outcome:
+          type: string
+          enum: [draft_ready, needs_clarification, answered, out_of_scope]
+          description: |
+            draft_ready hanya bila semua item dan jumlah jelas. Jika ada jumlah
+            null atau bahan tidak cocok, gunakan needs_clarification.
+        intent:
+          $ref: '#/components/schemas/Intent'
+        assistant_message:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Pesan singkat dalam bahasa pengguna.
+        draft_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftItem'
+          description: Kosong untuk jawaban biasa atau pertanyaan di luar konteks.
+        unmatched_mentions:
+          type: array
+          items:
+            type: string
+          description: Nama bahan yang disebut tetapi tidak cocok dengan katalog.
+        source_catalog_item_ids:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+          description: ID katalog yang mendasari jawaban; kosong bila tidak ada.
+    PredictRequest:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    PredictResponse:
+      type: object
+      additionalProperties: false
+      required: [intent, confidence]
+      properties:
+        intent:
+          $ref: '#/components/schemas/Intent'
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Skor model; jangan tampilkan sebagai jaminan akurasi.
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [UNAUTHORIZED, VALIDATION_ERROR, SERVICE_UNAVAILABLE, TIMEOUT]
+            message:
+              type: string
+              minLength: 1
+  responses:
+    Unauthorized:
+      description: X-Service-Token hilang atau salah.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: 'Akses layanan ditolak.'
+    ValidationError:
+      description: Body JSON tidak sesuai kontrak.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: 'message wajib diisi.'
+    Unavailable:
+      description: Penyedia AI tidak tersedia atau kuota habis.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: 'Layanan AI sedang sibuk. Gunakan input manual.'
+    Timeout:
+      description: Pemrosesan AI melewati 15 detik.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: TIMEOUT
+              message: 'Layanan AI terlalu lama merespons. Gunakan input manual.'
