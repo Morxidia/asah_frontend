@@ -2,8 +2,9 @@
 
 Repositori tim A26-CS130 untuk aplikasi pengadaan bahan baku Sultaf Restaurant.
 Dokumen ini memusatkan rancangan integrasi Gen AI yang menjadi tanggung jawab
-Oktavian. Branch ini sudah memiliki **prototipe FastAPI tanpa model terlatih**.
-Frontend, backend Express, data Sultaf, model AI, dan deployment belum ada.
+Oktavian. Branch ini sudah memiliki **prototipe FastAPI dengan integrasi Gemini
+opsional**. Model intent dan sentimen belum dilatih. Frontend, backend Express,
+data Sultaf, dan deployment belum ada.
 
 ## Masalah dan peran AI
 
@@ -35,9 +36,10 @@ estimasi. Data yang tidak tersedia tidak boleh diisi dengan angka rekaan.
 
 Spesifikasi OpenAPI 3.0 yang bisa diimpor ke Swagger/Postman:
 [docs/api-contract.json](docs/api-contract.json). Statusnya **usulan untuk
-disepakati Oktavian dan Gurat**. Endpoint procurement sudah punya prototipe
-deterministik; endpoint intent dan sentimen saat ini mengembalikan `503`
-karena belum ada data maupun model terlatih.
+disepakati Oktavian dan Gurat**. Endpoint procurement memakai Gemini bila
+`GEMINI_API_KEY` tersedia, lalu menghitung jumlah dan biaya dari data request
+secara lokal. Endpoint intent dan sentimen saat ini mengembalikan `503` karena
+belum ada data maupun model terlatih.
 
 | Endpoint FastAPI | Tujuan | Prioritas |
 | --- | --- | --- |
@@ -65,11 +67,22 @@ Jalankan dari akar repo dengan Python 3.11 atau lebih baru:
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r ai_service/requirements.txt
-$env:GENAI_SERVICE_TOKEN = 'token-lokal-untuk-uji'
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Isi GENAI_SERVICE_TOKEN dan GEMINI_API_KEY di .env dengan nilai milikmu.
 python -m uvicorn ai_service.main:app --reload
 ```
 
-Buka `http://localhost:8000/docs`, klik **Authorize**, lalu isi token lokal.
+Buka `http://localhost:8000/docs`, klik **Authorize**, lalu isi
+`GENAI_SERVICE_TOKEN` dari `.env`. File `.env` diabaikan Git. Bila key Gemini
+tidak ada atau request Gemini gagal, layanan tetap membuat draft dengan parser
+deterministik; respons menandai asal hasil melalui `generation_mode`.
+
+Gemini hanya menerima pesan koki, nama/ID/satuan bahan, serta nama/ID resep.
+Formula gramasi, harga, nama toko, dan kontak supplier tidak dikirim. Server
+memvalidasi ID hasil Gemini dan menghitung porsi serta biaya dari data request.
+Adapter memakai [Gemini generateContent REST](https://aistudio.google.com/api-reference/generate-content)
+dengan [output JSON terstruktur](https://aistudio.google.com/docs/structured-output).
+
 Contoh request di [tests/fixtures/synthetic_request.json](tests/fixtures/synthetic_request.json)
 adalah **data fiktif untuk menguji alur**, bukan data, resep, harga, atau
 supplier Sultaf. Jangan memakai nilai contoh itu untuk keputusan belanja.
@@ -80,13 +93,14 @@ Jalankan pengujian dari akar repo:
 python -m unittest discover -v
 ```
 
-Prototipe `/procurement/generate` saat ini mencocokkan nama bahan atau menu
-yang ada dalam request, menghitung porsi dari resep yang dikirim, mengonversi
+Prototipe `/procurement/generate` menafsirkan pesan lewat Gemini saat key
+tersedia. Parser deterministik menjadi fallback. Layanan menghitung porsi dari
+resep yang dikirim, mengonversi
 `g`/`kg`/`ons` serta `ml`/`l`, dan memilih penawaran termurah yang satuannya
 bisa dikonversi. Jika jumlah, bahan, atau konversi tidak jelas, hasil diberi
 status `needs_clarification`. Jika harga tidak tersedia, estimasi bernilai
-`null`. Belum ada LLM, RAG, klasifikasi intent, guardrails semantik, audit DB,
-atau pemanggilan API pihak ketiga. Pemilihan supplier berdasar jarak belum
+`null`. Belum ada RAG, klasifikasi intent, guardrails semantik, atau audit DB.
+Pemilihan supplier berdasar jarak belum
 tersedia karena kontrak belum memuat lokasi toko dan titik pembeli.
 
 ## Data dan evaluasi yang diperlukan

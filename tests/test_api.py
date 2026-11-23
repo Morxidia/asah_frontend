@@ -2,13 +2,18 @@
 
 import json
 import os
+import asyncio
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
+import httpx
 from fastapi.testclient import TestClient
 
+from ai_service.gemini import GeminiError, Interpretation, interpret_with_gemini, request_payload
+from ai_service.logic import build_draft_from_interpretation
 from ai_service.main import app
+from ai_service.models import GenerateRequest
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "synthetic_request.json"
@@ -21,7 +26,7 @@ def sample_request() -> dict:
 
 class ServiceTests(unittest.TestCase):
     def setUp(self):
-        self.environment = patch.dict(os.environ, {"GENAI_SERVICE_TOKEN": TOKEN["X-Service-Token"]})
+        self.environment = patch.dict(os.environ, {"GENAI_SERVICE_TOKEN": TOKEN["X-Service-Token"], "GEMINI_API_KEY": ""})
         self.environment.start()
         self.addCleanup(self.environment.stop)
         self.client = TestClient(app)
@@ -34,6 +39,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(body["draft_items"][0]["quantity"], 50)
         self.assertEqual(body["draft_items"][0]["estimated_cost_idr"], 15000)
         self.assertEqual(body["total_estimated_cost_idr"], 15000)
+        self.assertEqual(body["generation_mode"], "deterministic_fallback")
 
     def test_direct_request_converts_kg_and_missing_price_stays_null(self):
         payload = sample_request()
@@ -98,6 +104,56 @@ class ServiceTests(unittest.TestCase):
         self.assertIn("/api/v1/procurement/generate", paths)
         self.assertIn("/api/v1/intent/route", paths)
         self.assertIn("/api/v1/sentiment/analyze", paths)
+
+    def test_gemini_payload_sends_no_prices_or_supplier_contacts(self):
+        payload = request_payload(GenerateRequest.model_validate(sample_request()))
+        encoded = json.dumps(payload)
+        self.assertNotIn("price_per_unit_idr", encoded)
+        self.assertNotIn("nama_toko", encoded)
+        self.assertNotIn("Toko Fiktif A", encoded)
+        self.assertNotIn("quantity\": 25", encoded)
+
+    def test_gemini_response_is_reconciled_with_local_recipe_and_price(self):
+        captured = {}
+
+        def fake_provider(request: httpx.Request) -> httpx.Response:
+            captured["path"] = request.url.path
+            captured["key"] = request.headers.get("x-goog-api-key")
+            captured["body"] = json.loads(request.content)
+            interpretation = {"out_of_scope": False, "recipe_id": "nasi-mandhi-sintetis", "portions": 20, "items": [], "unmatched_mentions": []}
+            return httpx.Response(200, json={"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": json.dumps(interpretation)}]}}]})
+
+        request = GenerateRequest.model_validate(sample_request())
+        parsed = asyncio.run(interpret_with_gemini(request, api_key="fake-key", transport=httpx.MockTransport(fake_provider)))
+        result = build_draft_from_interpretation(request, parsed)
+        self.assertTrue(captured["path"].endswith(":generateContent"))
+        self.assertEqual(captured["key"], "fake-key")
+        self.assertEqual(captured["body"]["generationConfig"]["responseMimeType"], "application/json")
+        self.assertEqual(result.generation_mode, "gemini")
+        self.assertEqual(result.draft_items[0].quantity, 50)
+        self.assertEqual(result.total_estimated_cost_idr, 15000)
+
+    def test_invalid_gemini_item_falls_back_without_invented_id(self):
+        parsed = Interpretation.model_validate({"out_of_scope": False, "recipe_id": "", "portions": 0, "items": [{"id_bahan": "a15dce65-0286-4622-aa8c-5665d993bd58", "quantity": 2, "unit": "g"}], "unmatched_mentions": []})
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}), patch("ai_service.main.interpret_with_gemini", new=AsyncMock(return_value=parsed)):
+            response = self.client.post("/api/v1/procurement/generate", json=sample_request(), headers=TOKEN)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["generation_mode"], "deterministic_fallback")
+        self.assertEqual(response.json()["draft_items"][0]["id_bahan"], sample_request()["catalog"][0]["id_bahan"])
+
+    def test_gemini_direct_item_uses_local_unit_conversion(self):
+        request = GenerateRequest.model_validate(sample_request())
+        parsed = Interpretation.model_validate({"out_of_scope": False, "recipe_id": "", "portions": 0, "items": [{"id_bahan": str(request.catalog[1].id_bahan), "quantity": 2, "unit": "kg"}], "unmatched_mentions": []})
+        result = build_draft_from_interpretation(request, parsed)
+        self.assertEqual(result.generation_mode, "gemini")
+        self.assertEqual(result.draft_items[0].quantity, 2000)
+        self.assertIsNone(result.draft_items[0].estimated_cost_idr)
+
+    def test_gemini_failure_uses_deterministic_fallback(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}), patch("ai_service.main.interpret_with_gemini", new=AsyncMock(side_effect=GeminiError("timeout"))):
+            response = self.client.post("/api/v1/procurement/generate", json=sample_request(), headers=TOKEN)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["generation_mode"], "deterministic_fallback")
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ import re
 import unicodedata
 from decimal import Decimal
 
+from ai_service.gemini import Interpretation
 from ai_service.models import CatalogItem, DraftItem, GenerateRequest, GenerateResponse
 
 
@@ -134,14 +135,81 @@ def build_draft(request: GenerateRequest) -> GenerateResponse:
     complete_cost = bool(draft) and all(item.estimated_cost_idr is not None for item in draft)
     total = sum((Decimal(str(item.estimated_cost_idr)) for item in draft), Decimal(0)) if complete_cost else None
     outcome = "needs_clarification" if issues else "draft_ready"
-    assistant_message = " ".join(dict.fromkeys(issues)) if issues else "Periksa bahan, jumlah, toko, dan biaya sebelum mengirim."
+    assistant_message = (" ".join(dict.fromkeys(issues)) if issues else "Periksa bahan, jumlah, toko, dan biaya sebelum mengirim.")[:1000]
     source_ids = list(dict.fromkeys(item.id_bahan for item in draft))
     return GenerateResponse(
         outcome=outcome,
+        generation_mode="deterministic_fallback",
         intent="procurement_request",
         assistant_message=assistant_message,
         draft_items=draft,
         unmatched_mentions=unmatched,
         source_catalog_ids=source_ids,
+        total_estimated_cost_idr=float(total) if total is not None else None,
+    )
+
+
+def build_draft_from_interpretation(request: GenerateRequest, interpretation: Interpretation) -> GenerateResponse:
+    """Use Gemini only for extraction; validate IDs and calculate amounts locally."""
+    if interpretation.out_of_scope:
+        return GenerateResponse(
+            outcome="out_of_scope",
+            generation_mode="gemini",
+            intent=None,
+            assistant_message="Saya hanya membantu kebutuhan pengadaan bahan restoran.",
+            draft_items=[],
+            unmatched_mentions=[],
+            source_catalog_ids=[],
+            total_estimated_cost_idr=None,
+        )
+
+    catalog = {item.id_bahan: item for item in request.catalog}
+    draft: list[DraftItem] = []
+    issues: list[str] = []
+    unmatched = [name.strip()[:100] for name in interpretation.unmatched_mentions[:20] if name.strip()]
+
+    if interpretation.recipe_id:
+        if interpretation.items:
+            raise ValueError("Gemini mencampur resep dan item langsung")
+        recipe = next((item for item in request.recipes if item.recipe_id == interpretation.recipe_id), None)
+        if recipe is None:
+            raise ValueError("Gemini memilih resep yang tidak diberikan")
+        if interpretation.portions == 0:
+            issues.append("Jumlah porsi belum jelas.")
+        else:
+            factor = Decimal(interpretation.portions) / Decimal(recipe.base_portions)
+            for ingredient in recipe.ingredients:
+                material = catalog[ingredient.id_bahan]
+                quantity = convert(ingredient.quantity, ingredient.unit, material.satuan)
+                if quantity is None:
+                    issues.append(f"Satuan resep {material.nama_bahan} tidak dapat dikonversi.")
+                draft.append(make_item(request, material, quantity * factor if quantity is not None else None, recipe.recipe_id))
+    else:
+        for interpreted in interpretation.items:
+            material = catalog.get(interpreted.id_bahan)
+            if material is None:
+                raise ValueError("Gemini memilih ID bahan yang tidak diberikan")
+            quantity = convert(interpreted.quantity, interpreted.unit, material.satuan) if interpreted.quantity > 0 else None
+            if quantity is None:
+                issues.append(f"Jumlah atau satuan {material.nama_bahan} belum jelas.")
+            draft.append(make_item(request, material, quantity))
+
+    if len({item.id_bahan for item in draft}) != len(draft):
+        issues.append("Bahan yang sama disebut lebih dari sekali; periksa jumlahnya.")
+    if unmatched:
+        issues.append("Ada bahan yang tidak ditemukan dalam katalog: " + ", ".join(unmatched) + ".")
+    if not draft and not issues:
+        issues.append("Bahan atau menu belum ditemukan dalam data yang diberikan.")
+
+    complete_cost = bool(draft) and all(item.estimated_cost_idr is not None for item in draft)
+    total = sum((Decimal(str(item.estimated_cost_idr)) for item in draft), Decimal(0)) if complete_cost else None
+    return GenerateResponse(
+        outcome="needs_clarification" if issues else "draft_ready",
+        generation_mode="gemini",
+        intent="procurement_request",
+        assistant_message=(" ".join(dict.fromkeys(issues)) if issues else "Periksa bahan, jumlah, toko, dan biaya sebelum mengirim.")[:1000],
+        draft_items=draft,
+        unmatched_mentions=unmatched,
+        source_catalog_ids=list(dict.fromkeys(item.id_bahan for item in draft)),
         total_estimated_cost_idr=float(total) if total is not None else None,
     )

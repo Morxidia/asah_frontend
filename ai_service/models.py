@@ -79,6 +79,7 @@ Intent = Literal[
     "procurement_request", "supplier_inquiry", "urgent_stockout", "general_faq"
 ]
 Outcome = Literal["draft_ready", "needs_clarification", "answered", "out_of_scope"]
+GenerationMode = Literal["gemini", "deterministic_fallback"]
 
 
 class DraftItem(StrictModel):
@@ -93,6 +94,7 @@ class DraftItem(StrictModel):
 
 class GenerateResponse(StrictModel):
     outcome: Outcome
+    generation_mode: GenerationMode
     intent: Intent | None
     assistant_message: str = Field(min_length=1, max_length=1000)
     draft_items: list[DraftItem]

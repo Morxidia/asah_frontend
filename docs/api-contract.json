@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Sultaf Gen AI Service API",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Usulan kontrak FastAPI milik Oktavian untuk Express, disusun dari Tech Stack Master Plan A26-CS130. Perlu persetujuan Gurat sebelum final. Layanan ini tidak menyimpan transaksi pengadaan."
   },
   "servers": [
@@ -97,7 +97,8 @@
                   "source_catalog_ids": [
                     "6d6f6a76-82aa-4f0b-a035-b2585920b243"
                   ],
-                  "total_estimated_cost_idr": 15000
+                  "total_estimated_cost_idr": 15000,
+                  "generation_mode": "gemini"
                 }
               }
             }
@@ -474,6 +475,7 @@
         "additionalProperties": false,
         "required": [
           "outcome",
+          "generation_mode",
           "intent",
           "assistant_message",
           "draft_items",
@@ -491,6 +493,14 @@
               "out_of_scope"
             ],
             "description": "draft_ready hanya bila bahan dan jumlah jelas."
+          },
+          "generation_mode": {
+            "type": "string",
+            "enum": [
+              "gemini",
+              "deterministic_fallback"
+            ],
+            "description": "Asal interpretasi. Gemini hanya memilih bahan atau resep; perhitungan tetap lokal."
           },
           "intent": {
             "type": "string",

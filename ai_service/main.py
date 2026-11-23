@@ -2,13 +2,16 @@
 
 import os
 import secrets
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
+from dotenv import load_dotenv
 
-from ai_service.logic import build_draft
+from ai_service.gemini import GeminiError, interpret_with_gemini
+from ai_service.logic import build_draft, build_draft_from_interpretation
 from ai_service.models import (
     ErrorResponse,
     GenerateRequest,
@@ -19,7 +22,9 @@ from ai_service.models import (
 )
 
 
-app = FastAPI(title="Sultaf Gen AI Service", version="0.2.0")
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
+
+app = FastAPI(title="Sultaf Gen AI Service", version="0.3.0")
 service_token = APIKeyHeader(name="X-Service-Token", auto_error=False)
 common_errors = {
     401: {"model": ErrorResponse, "description": "Token layanan tidak valid."},
@@ -55,7 +60,7 @@ async def http_error(_request: Request, error: HTTPException) -> JSONResponse:
 
 @app.get("/health", include_in_schema=False)
 def health() -> dict[str, str]:
-    return {"status": "ok", "mode": "prototype-no-model"}
+    return {"status": "ok", "mode": "prototype"}
 
 
 @app.post(
@@ -64,8 +69,15 @@ def health() -> dict[str, str]:
     responses={**common_errors, 429: {"model": ErrorResponse, "description": "Kuota AI dibatasi."}},
     dependencies=[Depends(require_service_token)],
 )
-def generate(request: GenerateRequest) -> GenerateResponse:
-    return build_draft(request)
+async def generate(request: GenerateRequest) -> GenerateResponse:
+    if not os.getenv("GEMINI_API_KEY"):
+        return build_draft(request)
+    try:
+        interpretation = await interpret_with_gemini(request)
+        return build_draft_from_interpretation(request, interpretation)
+    except (GeminiError, ValueError):
+        # The backup uses only supplied data; no guessed ID, recipe, or price.
+        return build_draft(request)
 
 
 @app.post(
