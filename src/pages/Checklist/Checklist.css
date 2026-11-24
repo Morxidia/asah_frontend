@@ -1,0 +1,50 @@
+.cek-bar {
+  height: 8px;
+  background: var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+  margin: 8px 0 2px;
+}
+
+.cek-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+  transition: width 0.3s;
+}
+
+.cek-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cek-item:last-child {
+  border-bottom: 0;
+}
+
+.cek-box {
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 8px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cek-box.on {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.cek-done {
+  text-decoration: line-through;
+  color: var(--mut);
+}

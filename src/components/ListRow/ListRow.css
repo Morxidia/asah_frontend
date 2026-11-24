@@ -1,0 +1,45 @@
+.listrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.listrow:last-child {
+  border-bottom: 0;
+}
+
+.listrow-teks {
+  flex: 1;
+  min-width: 0;
+}
+
+.listrow-teks small {
+  display: block;
+  color: var(--mut);
+  font-size: 12px;
+}
+
+.listrow-tag {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.listrow-tag.ok {
+  background: var(--okb);
+  color: var(--ok);
+}
+
+.listrow-tag.warn {
+  background: var(--warnb);
+  color: var(--warn);
+}
+
+.listrow-tag.bad {
+  background: var(--badb);
+  color: var(--bad);
+}
