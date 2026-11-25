@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import './App.css'
 import BottomNav from './components/BottomNav/BottomNav'
 import ThemeToggle from './components/Theme/Theme'
@@ -16,13 +16,15 @@ const judul: Record<Tab, string> = {
   supplier: 'Direktori Supplier',
 }
 
+// Pilihan tersimpan dipakai dulu; kunjungan pertama mengikuti perangkat
 const bacaTema = (): Tema => {
   try {
     const t = localStorage.getItem('tema')
-    return t === 'terang' || t === 'gelap' ? t : 'sistem'
+    if (t === 'terang' || t === 'gelap') return t
   } catch {
-    return 'sistem'
+    // abaikan jika penyimpanan diblokir
   }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'gelap' : 'terang'
 }
 
 export default function App() {
@@ -34,10 +36,9 @@ export default function App() {
   const [tema, setTema] = useState<Tema>(bacaTema)
 
   // Pasang tema ke <html data-tema="..."> dan simpan pilihannya
-  useEffect(() => {
-    const root = document.documentElement
-    if (tema === 'sistem') root.removeAttribute('data-tema')
-    else root.setAttribute('data-tema', tema)
+    // Pasang tema ke <html data-tema="..."> dan simpan pilihannya
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-tema', tema)
     try {
       localStorage.setItem('tema', tema)
     } catch {

@@ -1,5 +1,8 @@
 /* Tema, reset, dan gaya yang dipakai bersama (.card, tombol, judul) */
+
+/* Tema terang (bawaan) */
 :root {
+  color-scheme: light;
   --bg: #f6f4ef;
   --card: #fff;
   --ink: #1f2a37;
@@ -15,27 +18,7 @@
   --badb: #fbe6e3;
 }
 
-/* Tema "sistem": gelap hanya jika perangkat gelap DAN pengguna tidak memilih terang */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema='terang']) {
-    color-scheme: dark;
-    --bg: #14181d;
-    --card: #1d232b;
-    --ink: #eef1f4;
-    --mut: #9aa4b0;
-    --line: #2c343e;
-    --pri: #7db4e3;
-    --pri2: #1f3347;
-    --ok: #5fcf93;
-    --okb: #173324;
-    --warn: #f0b24d;
-    --warnb: #3a2d12;
-    --bad: #f08074;
-    --badb: #3d1f1b;
-  }
-}
-
-/* Tema "gelap" yang dipilih manual */
+/* Tema gelap, dipilih lewat tombol tema (<html data-tema="gelap">) */
 :root[data-tema='gelap'] {
   color-scheme: dark;
   --bg: #14181d;

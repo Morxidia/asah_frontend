@@ -2,7 +2,6 @@ import type { Tema } from '../../types'
 import './Theme.css'
 
 const pilihan: { id: Tema; label: string; judul: string }[] = [
-  { id: 'sistem', label: 'Auto', judul: 'Ikut pengaturan perangkat' },
   { id: 'terang', label: '☀', judul: 'Tema terang' },
   { id: 'gelap', label: '☾', judul: 'Tema gelap' },
 ]
