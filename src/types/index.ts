@@ -6,3 +6,4 @@ export type Bahan = { nama: string; supplier: string; stok: number; min: number;
 export type Pengiriman = { supplier: string; kategori: string; jam: string }
 export type Riwayat = { supplier: string; tanggal: string; status: 'Diterima' | 'Terlambat' }
 export type CekItem = { teks: string; selesai: boolean }
+export type Pesan = { id: number; dari: 'user' | 'bot'; teks: string }

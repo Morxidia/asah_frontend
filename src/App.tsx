@@ -8,6 +8,7 @@ import Checklist from './pages/Checklist/Checklist'
 import Supplier from './pages/Supplier/Supplier'
 import { cekAwal, daftarBahan, daftarSupplier } from './data/dummy'
 import type { Bahan, Tab, Tema, SupplierBaru } from './types'
+import ChatBot from './components/ChatBot/ChatBox'
 
 const judul: Record<Tab, string> = {
   dashboard: 'Dashboard',
@@ -16,7 +17,6 @@ const judul: Record<Tab, string> = {
   supplier: 'Direktori Supplier',
 }
 
-// Pilihan tersimpan dipakai dulu; kunjungan pertama mengikuti perangkat
 const bacaTema = (): Tema => {
   try {
     const t = localStorage.getItem('tema')
@@ -35,8 +35,6 @@ export default function App() {
   const [bahan, setBahan] = useState(daftarBahan)
   const [tema, setTema] = useState<Tema>(bacaTema)
 
-  // Pasang tema ke <html data-tema="..."> dan simpan pilihannya
-    // Pasang tema ke <html data-tema="..."> dan simpan pilihannya
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-tema', tema)
     try {
@@ -91,6 +89,7 @@ export default function App() {
       </main>
 
       <BottomNav aktif={tab} onPilih={setTab} />
+      <ChatBot />
     </div>
   )
 }
