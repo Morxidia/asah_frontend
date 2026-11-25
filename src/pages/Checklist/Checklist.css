@@ -48,3 +48,35 @@
   text-decoration: line-through;
   color: var(--mut);
 }
+
+.cek-kosong {
+  padding: 10px 0;
+  color: var(--mut);
+  font-size: 14px;
+}
+
+.cek-baris {
+  display: flex;
+  gap: 8px;
+}
+
+.cek-input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.cek-baris button {
+  flex: none;
+}
+
+.cek-error {
+  color: var(--bad);
+  font-size: 13px;
+  margin-top: 8px;
+}

@@ -1,12 +1,18 @@
+.sup-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .sup-cari {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 11px 14px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  margin-bottom: 8px;
 }
 
 .sup-kosong {

@@ -1,18 +1,45 @@
+import { useState } from 'react'
 import ListRow from '../../components/ListRow/ListRow'
-import { daftarBahan } from '../../data/dummy'
+import BahanForm from '../../components/BahanForm/BahanForm'
+import type { Bahan, Supplier } from '../../types'
 import './Koki.css'
 
-type Props = { diminta: string[]; onRestock: (nama: string) => void }
+type Props = {
+  bahan: Bahan[]
+  suppliers: Supplier[]
+  diminta: string[]
+  onRestock: (nama: string) => void
+  onTambah: (b: Bahan) => void
+}
 
-export default function Koki({ diminta, onRestock }: Props) {
+export default function Koki({ bahan, suppliers, diminta, onRestock, onTambah }: Props) {
+  const [form, setForm] = useState(false)
+
+  if (form) {
+    return (
+      <BahanForm
+        suppliers={suppliers}
+        namaAda={bahan.map(b => b.nama)}
+        onBatal={() => setForm(false)}
+        onSimpan={b => {
+          onTambah(b)
+          setForm(false)
+        }}
+      />
+    )
+  }
+
   return (
     <>
-      <p className="koki-hint">
-        Tampilan koki: cek stok bahan dan kirim permintaan ke supplier.
-      </p>
+      <div className="koki-bar">
+        <p className="koki-hint">
+          Tampilan koki: cek stok bahan dan kirim permintaan ke supplier.
+        </p>
+        <button onClick={() => setForm(true)}>+ Tambah</button>
+      </div>
 
       <div className="card">
-        {daftarBahan.map(b => {
+        {bahan.map(b => {
           const menipis = b.stok < b.min
           const sudah = diminta.includes(b.nama)
 

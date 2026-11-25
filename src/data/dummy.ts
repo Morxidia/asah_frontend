@@ -1,11 +1,11 @@
-import type { Supplier, Bahan, Pengiriman, CekItem } from '../types'
+import type { Supplier, Bahan, Pengiriman, Riwayat, CekItem } from '../types'
 
 export const daftarSupplier: Supplier[] = [
-  { nama: 'CV Tani Makmur', kategori: 'Sayur & buah', telp: '0812-3456-7801', aktif: true },
-  { nama: 'UD Segar Laut', kategori: 'Ikan & seafood', telp: '0813-2233-4410', aktif: true },
-  { nama: 'PT Daging Prima', kategori: 'Daging & unggas', telp: '0821-9876-5522', aktif: true },
-  { nama: 'Toko Bumbu Nusantara', kategori: 'Bumbu & rempah', telp: '0857-1122-3344', aktif: true },
-  { nama: 'Dairy Fresh', kategori: 'Susu & telur', telp: '0877-4455-6677', aktif: false },
+  { id: 1, nama: 'CV Tani Makmur', kategori: 'Sayur & buah', telp: '0812-3456-7801', aktif: true },
+  { id: 2, nama: 'UD Segar Laut', kategori: 'Ikan & seafood', telp: '0813-2233-4410', aktif: true },
+  { id: 3, nama: 'PT Daging Prima', kategori: 'Daging & unggas', telp: '0821-9876-5522', aktif: true },
+  { id: 4, nama: 'Toko Bumbu Nusantara', kategori: 'Bumbu & rempah', telp: '0857-1122-3344', aktif: true },
+  { id: 5, nama: 'Dairy Fresh', kategori: 'Susu & telur', telp: '0877-4455-6677', aktif: false },
 ]
 
 export const daftarBahan: Bahan[] = [
@@ -20,6 +20,15 @@ export const daftarKirim: Pengiriman[] = [
   { supplier: 'CV Tani Makmur', kategori: 'Sayur & buah', jam: '07:00' },
   { supplier: 'UD Segar Laut', kategori: 'Ikan & seafood', jam: '08:30' },
   { supplier: 'PT Daging Prima', kategori: 'Daging & unggas', jam: '10:00' },
+]
+
+export const riwayatKirim: Riwayat[] = [
+  { supplier: 'CV Tani Makmur', tanggal: '24 Nov 2026', status: 'Diterima' },
+  { supplier: 'CV Tani Makmur', tanggal: '22 Nov 2026', status: 'Terlambat' },
+  { supplier: 'UD Segar Laut', tanggal: '24 Nov 2026', status: 'Diterima' },
+  { supplier: 'UD Segar Laut', tanggal: '23 Nov 2026', status: 'Diterima' },
+  { supplier: 'PT Daging Prima', tanggal: '24 Nov 2026', status: 'Diterima' },
+  { supplier: 'Toko Bumbu Nusantara', tanggal: '20 Nov 2026', status: 'Diterima' },
 ]
 
 export const cekAwal: CekItem[] = [

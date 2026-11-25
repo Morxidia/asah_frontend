@@ -1,0 +1,51 @@
+.bf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--mut);
+}
+
+.bf-field input,
+.bf-field select {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.bf-dua {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.bf-error {
+  color: var(--bad);
+  font-size: 13px;
+}
+
+.bf-aksi {
+  display: flex;
+  gap: 8px;
+}
+
+.bf-aksi button {
+  flex: 1;
+}
+
+@media (min-width: 768px) {
+  .bf-form {
+    max-width: 520px;
+  }
+}

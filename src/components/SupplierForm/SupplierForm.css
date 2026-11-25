@@ -1,0 +1,58 @@
+.form-supplier {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--mut);
+}
+
+.form-field input,
+.form-field select {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.form-field.form-cek {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.form-field.form-cek input {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+}
+
+.form-error {
+  color: var(--bad);
+  font-size: 13px;
+}
+
+.form-aksi {
+  display: flex;
+  gap: 8px;
+}
+
+.form-aksi button {
+  flex: 1;
+}
+
+@media (min-width: 768px) {
+  .form-supplier {
+    max-width: 520px;
+  }
+}

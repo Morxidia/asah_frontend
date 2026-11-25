@@ -1,0 +1,52 @@
+.cs-ket {
+  color: var(--mut);
+  font-size: 12px;
+  margin: 0 0 6px;
+}
+
+.cs-baris {
+  display: grid;
+  grid-template-columns: 90px 1fr 78px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.cs-nama {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-track {
+  height: 10px;
+  background: var(--line);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.cs-isi {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--ok);
+  transition: width 0.3s;
+}
+
+.cs-isi.bad {
+  background: var(--bad);
+}
+
+.cs-nilai {
+  color: var(--mut);
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .cs-baris {
+    grid-template-columns: 140px 1fr 100px;
+  }
+}

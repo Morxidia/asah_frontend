@@ -1,0 +1,73 @@
+.detail-kembali {
+  margin-bottom: 10px;
+}
+
+.detail-atas {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.detail-nama {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.detail-sub {
+  color: var(--mut);
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.detail-tag {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.detail-tag.ok {
+  background: var(--okb);
+  color: var(--ok);
+}
+
+.detail-tag.warn {
+  background: var(--warnb);
+  color: var(--warn);
+}
+
+.detail-aksi {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.detail-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--pri);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.detail-btn.wa {
+  background: var(--ok);
+}
+
+.detail-btn.detail-edit {
+  background: var(--pri2);
+  color: var(--pri);
+}
+
+.detail-kosong {
+  padding: 10px 0;
+  color: var(--mut);
+  font-size: 14px;
+}
