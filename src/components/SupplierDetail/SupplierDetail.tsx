@@ -1,19 +1,53 @@
+import { useState } from 'react'
 import ListRow from '../ListRow/ListRow'
-import { daftarKirim, riwayatKirim } from '../../data/dummy'
-import type { Bahan, Supplier } from '../../types'
+import type { Barang, BarangMasuk, Pesanan, Supplier } from '../../types'
 import './SupplierDetail.css'
 
-type Props = { supplier: Supplier; bahan: Bahan[]; onKembali: () => void; onEdit: () => void }
+type Props = {
+  supplier: Supplier
+  bahan: Barang[]
+  pesanan: Pesanan[]
+  barangMasuk: BarangMasuk[]
+  onLinkBarang: (idToko: number, idBarang: number) => Promise<void>
+  onUnlinkBarang: (idToko: number, idBarang: number) => Promise<void>
+  onKembali: () => void
+  onEdit: () => void
+}
 
 const nomorWa = (telp: string) => {
   const angka = telp.replace(/\D/g, '')
   return angka.startsWith('0') ? '62' + angka.slice(1) : angka
 }
 
-export default function SupplierDetail({ supplier, bahan: semuaBahan, onKembali, onEdit }: Props) {
-  const bahan = semuaBahan.filter(b => b.supplier === supplier.nama)
-  const kirim = daftarKirim.filter(k => k.supplier === supplier.nama)
-  const riwayat = riwayatKirim.filter(r => r.supplier === supplier.nama)
+export default function SupplierDetail({
+  supplier,
+  bahan: semuaBarang,
+  pesanan: semuaPesanan,
+  barangMasuk: semuaMasuk,
+  onLinkBarang,
+  onUnlinkBarang,
+  onKembali,
+  onEdit,
+}: Props) {
+  const terhubung = semuaBarang.filter(b => b.toko.some(t => t.id === supplier.id))
+  const belumTerhubung = semuaBarang.filter(b => !b.toko.some(t => t.id === supplier.id))
+  const pesananToko = semuaPesanan.filter(p => p.id_toko === supplier.id)
+  const masukToko = semuaMasuk.filter(m => m.id_toko === supplier.id)
+
+  const [pilihBarangId, setPilihBarangId] = useState<number>(belumTerhubung[0]?.id ?? 0)
+  const [sibuk, setSibuk] = useState(false)
+
+  const handleLink = async () => {
+    const targetId = pilihBarangId || belumTerhubung[0]?.id
+    if (!targetId) return
+    setSibuk(true)
+    try {
+      await onLinkBarang(supplier.id, targetId)
+      setPilihBarangId(0)
+    } finally {
+      setSibuk(false)
+    }
+  }
 
   return (
     <>
@@ -44,38 +78,67 @@ export default function SupplierDetail({ supplier, bahan: semuaBahan, onKembali,
         </div>
       </div>
 
-      <h2>Bahan yang dipasok</h2>
+      <h2>Barang dari toko ini (Barang dan Toko)</h2>
       <div className="card">
-        {bahan.length === 0 && <div className="detail-kosong">Belum ada bahan tercatat.</div>}
-        {bahan.map(b => (
+        {terhubung.length === 0 && <div className="detail-kosong">Belum ada barang terhubung.</div>}
+        {terhubung.map(b => (
           <ListRow
-            key={b.nama}
+            key={b.id}
             judul={b.nama}
-            sub={`Stok ${b.stok}/${b.min} ${b.satuan}`}
-            tag={b.stok < b.min ? 'Menipis' : 'Aman'}
-            tipe={b.stok < b.min ? 'bad' : 'ok'}
+            sub={`Stok ${b.stock}/${b.min_stok} ${b.satuan}`}
+            tag={b.stock < b.min_stok ? 'Menipis' : 'Aman'}
+            tipe={b.stock < b.min_stok ? 'bad' : 'ok'}
+          >
+            <button
+              type="button"
+              className="ghost detail-unlink"
+              disabled={sibuk}
+              onClick={() => onUnlinkBarang(supplier.id, b.id)}
+            >
+              Lepas
+            </button>
+          </ListRow>
+        ))}
+
+        {belumTerhubung.length > 0 && (
+          <div className="detail-link-bar">
+            <select
+              value={pilihBarangId || belumTerhubung[0]?.id || ''}
+              onChange={e => setPilihBarangId(Number(e.target.value))}
+            >
+              {belumTerhubung.map(b => (
+                <option key={b.id} value={b.id}>{b.nama}</option>
+              ))}
+            </select>
+            <button type="button" onClick={handleLink} disabled={sibuk}>+ Hubungkan</button>
+          </div>
+        )}
+      </div>
+
+      <h2>Pesanan ke toko ini</h2>
+      <div className="card">
+        {pesananToko.length === 0 && <div className="detail-kosong">Belum ada pesanan.</div>}
+        {pesananToko.map(p => (
+          <ListRow
+            key={p.id}
+            judul={`Pesanan #${p.id} · ${p.tanggal}`}
+            sub={p.items.map(i => `${i.nama_barang} (${i.jumlah} ${i.satuan})`).join(', ')}
+            tag={p.status}
+            tipe={p.status === 'Selesai' ? 'ok' : 'warn'}
           />
         ))}
       </div>
 
-      <h2>Jadwal pengiriman hari ini</h2>
+      <h2>Riwayat barang masuk</h2>
       <div className="card">
-        {kirim.length === 0 && <div className="detail-kosong">Tidak ada pengiriman hari ini.</div>}
-        {kirim.map(k => (
-          <ListRow key={k.jam} judul={k.kategori} sub="Pengiriman terjadwal" tag={k.jam} />
-        ))}
-      </div>
-
-      <h2>Riwayat pengiriman</h2>
-      <div className="card">
-        {riwayat.length === 0 && <div className="detail-kosong">Belum ada riwayat.</div>}
-        {riwayat.map(r => (
+        {masukToko.length === 0 && <div className="detail-kosong">Belum ada barang masuk.</div>}
+        {masukToko.map(m => (
           <ListRow
-            key={r.tanggal}
-            judul={r.tanggal}
-            sub="Pengiriman"
-            tag={r.status}
-            tipe={r.status === 'Diterima' ? 'ok' : 'warn'}
+            key={m.id}
+            judul={`Masuk #${m.id} · ${m.tanggal}`}
+            sub={m.items.map(i => `${i.nama_barang} (+${i.jumlah} ${i.satuan})`).join(', ')}
+            tag="Diterima"
+            tipe="ok"
           />
         ))}
       </div>

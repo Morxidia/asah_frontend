@@ -1,59 +1,103 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { Bahan, Supplier } from '../../types'
+import type { BarangBaru, Supplier } from '../../types'
 import './BahanForm.css'
 
 type Props = {
   suppliers: Supplier[]
   namaAda: string[]
-  onSimpan: (b: Bahan) => void
+  onSimpan: (b: BarangBaru) => Promise<void> | void
   onBatal: () => void
 }
 
+const pilihanJenis = [
+  'Sayur & buah',
+  'Ikan & seafood',
+  'Daging & unggas',
+  'Bumbu & rempah',
+  'Susu & telur',
+  'Lainnya',
+]
 const pilihanSatuan = ['kg', 'liter', 'butir', 'pak', 'pcs']
 
 export default function BahanForm({ suppliers, namaAda, onSimpan, onBatal }: Props) {
   const [nama, setNama] = useState('')
-  const [supplier, setSupplier] = useState(suppliers[0]?.nama ?? '')
+  const [jenis, setJenis] = useState(pilihanJenis[0])
+  const [tokoIds, setTokoIds] = useState<number[]>(suppliers[0] ? [suppliers[0].id] : [])
   const [satuan, setSatuan] = useState(pilihanSatuan[0])
   const [stok, setStok] = useState('')
   const [min, setMin] = useState('')
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
-  const simpan = (e: FormEvent) => {
+  const toggleToko = (id: number) => {
+    setTokoIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
+  }
+
+  const simpan = async (e: FormEvent) => {
     e.preventDefault()
     const n = nama.trim()
-    if (!n) return setError('Nama bahan wajib diisi.')
-    if (namaAda.some(x => x.toLowerCase() === n.toLowerCase())) return setError('Bahan itu sudah ada di daftar.')
-    if (!supplier) return setError('Pilih supplier terlebih dulu.')
+    if (!n) return setError('Nama barang wajib diisi.')
+    if (namaAda.some(x => x.toLowerCase() === n.toLowerCase())) {
+      return setError('Barang itu sudah ada di daftar.')
+    }
+    if (tokoIds.length === 0) return setError('Pilih minimal satu toko/supplier.')
 
     const s = Number(stok)
     const m = Number(min)
     if (stok === '' || Number.isNaN(s) || s < 0) return setError('Stok harus berupa angka 0 atau lebih.')
     if (min === '' || Number.isNaN(m) || m <= 0) return setError('Batas minimum harus lebih dari 0.')
 
-    onSimpan({ nama: n, supplier, stok: s, min: m, satuan })
+    setError('')
+    setSaving(true)
+    try {
+      await onSimpan({
+        nama: n,
+        jenis,
+        stock: s,
+        min_stok: m,
+        satuan,
+        toko_ids: tokoIds,
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan barang.')
+      setSaving(false)
+    }
   }
 
   return (
     <form className="bf-form" onSubmit={simpan}>
-      <h2>Tambah bahan</h2>
+      <h2>Tambah barang</h2>
 
       <label className="bf-field">
-        Nama bahan
+        Nama barang
         <input value={nama} onChange={e => setNama(e.target.value)} placeholder="Contoh: Cabai merah" />
       </label>
 
       <label className="bf-field">
-        Supplier
-        <select value={supplier} onChange={e => setSupplier(e.target.value)}>
-          {suppliers.map(s => (
-            <option key={s.id} value={s.nama}>
-              {s.nama}{s.aktif ? '' : ' (nonaktif)'}
-            </option>
+        Jenis
+        <select value={jenis} onChange={e => setJenis(e.target.value)}>
+          {pilihanJenis.map(j => (
+            <option key={j} value={j}>{j}</option>
           ))}
         </select>
       </label>
+
+      <div className="bf-field">
+        <span>Toko / Supplier (Barang dan Toko)</span>
+        <div className="bf-toko-list">
+          {suppliers.map(s => (
+            <label key={s.id} className="bf-toko-item">
+              <input
+                type="checkbox"
+                checked={tokoIds.includes(s.id)}
+                onChange={() => toggleToko(s.id)}
+              />
+              <span>{s.nama}{s.aktif ? '' : ' (nonaktif)'}</span>
+            </label>
+          ))}
+        </div>
+      </div>
 
       <div className="bf-dua">
         <label className="bf-field">
@@ -95,8 +139,8 @@ export default function BahanForm({ suppliers, namaAda, onSimpan, onBatal }: Pro
       {error && <div className="bf-error">{error}</div>}
 
       <div className="bf-aksi">
-        <button type="button" className="ghost" onClick={onBatal}>Batal</button>
-        <button type="submit">Simpan</button>
+        <button type="button" className="ghost" onClick={onBatal} disabled={saving}>Batal</button>
+        <button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
       </div>
     </form>
   )

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import './App.css'
 import BottomNav from './components/BottomNav/BottomNav'
 import ThemeToggle from './components/Theme/Theme'
@@ -6,15 +6,29 @@ import Dashboard from './pages/Dashboard/Dashboard'
 import Koki from './pages/Koki/Koki'
 import Checklist from './pages/Checklist/Checklist'
 import Supplier from './pages/Supplier/Supplier'
-import { cekAwal, daftarBahan, daftarSupplier } from './data/dummy'
-import type { Bahan, Tab, Tema, SupplierBaru } from './types'
 import ChatBot from './components/ChatBot/ChatBox'
+import { api } from './services/api'
+import type {
+  Barang,
+  BarangBaru,
+  BarangDigunakan,
+  BarangDigunakanBaru,
+  BarangMasuk,
+  BarangMasukBaru,
+  CekItem,
+  Pesanan,
+  PesananBaru,
+  Supplier as SupplierTipe,
+  SupplierBaru,
+  Tab,
+  Tema,
+} from './types'
 
 const judul: Record<Tab, string> = {
   dashboard: 'Dashboard',
-  koki: 'Koki',
+  koki: 'Alur & Stok Barang',
   checklist: 'Checklist',
-  supplier: 'Direktori Supplier',
+  supplier: 'Direktori Toko',
 }
 
 const bacaTema = (): Tema => {
@@ -27,12 +41,26 @@ const bacaTema = (): Tema => {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'gelap' : 'terang'
 }
 
+const fetchAllData = () =>
+  Promise.all([
+    api.listToko(),
+    api.listBarang(),
+    api.listPesanan(),
+    api.listBarangMasuk(),
+    api.listBarangDigunakan(),
+    api.listChecklist(),
+  ])
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard')
-  const [diminta, setDiminta] = useState<string[]>([])
-  const [cek, setCek] = useState(cekAwal)
-  const [suppliers, setSuppliers] = useState(daftarSupplier)
-  const [bahan, setBahan] = useState(daftarBahan)
+  const [cek, setCek] = useState<CekItem[]>([])
+  const [suppliers, setSuppliers] = useState<SupplierTipe[]>([])
+  const [bahan, setBahan] = useState<Barang[]>([])
+  const [pesanan, setPesanan] = useState<Pesanan[]>([])
+  const [barangMasuk, setBarangMasuk] = useState<BarangMasuk[]>([])
+  const [barangDigunakan, setBarangDigunakan] = useState<BarangDigunakan[]>([])
+  const [loading, setLoading] = useState(true)
+  const [apiError, setApiError] = useState('')
   const [tema, setTema] = useState<Tema>(bacaTema)
 
   useLayoutEffect(() => {
@@ -44,47 +72,166 @@ export default function App() {
     }
   }, [tema])
 
-  const restock = (nama: string) => setDiminta(d => [...d, nama])
-  const toggle = (i: number) =>
-    setCek(c => c.map((x, k) => (k === i ? { ...x, selesai: !x.selesai } : x)))
-  const tambahCek = (teks: string) => setCek(c => [...c, { teks, selesai: false }])
-  const tambahBahan = (b: Bahan) => setBahan(d => [...d, b])
-  const tambahSupplier = (s: SupplierBaru) =>
-    setSuppliers(d => [...d, { ...s, id: Date.now() }])
-  const ubahSupplier = (id: number, s: SupplierBaru) =>
-    setSuppliers(d => d.map(x => (x.id === id ? { ...x, ...s } : x)))
+  const muatSemua = useCallback(async () => {
+    try {
+      const [t, b, p, m, d, c] = await fetchAllData()
+      setApiError('')
+      setSuppliers(t)
+      setBahan(b)
+      setPesanan(p)
+      setBarangMasuk(m)
+      setBarangDigunakan(d)
+      setCek(c)
+    } catch (err) {
+      setApiError(
+        err instanceof Error
+          ? `${err.message} (Pastikan API berjalan dengan npm run dev:api)`
+          : 'Gagal terhubung ke server API.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    fetchAllData()
+      .then(([t, b, p, m, d, c]) => {
+        if (!active) return
+        setApiError('')
+        setSuppliers(t)
+        setBahan(b)
+        setPesanan(p)
+        setBarangMasuk(m)
+        setBarangDigunakan(d)
+        setCek(c)
+      })
+      .catch(err => {
+        if (!active) return
+        setApiError(
+          err instanceof Error
+            ? `${err.message} (Pastikan API berjalan dengan npm run dev:api)`
+            : 'Gagal terhubung ke server API.'
+        )
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const toggleCek = async (id: number) => {
+    const updated = await api.toggleChecklist(id)
+    setCek(c => c.map(x => (x.id === id ? updated : x)))
+  }
+
+  const tambahCek = async (teks: string) => {
+    const created = await api.createChecklist(teks)
+    setCek(c => [...c, created])
+  }
+
+  const tambahBarang = async (b: BarangBaru) => {
+    const created = await api.createBarang(b)
+    setBahan(d => [...d, created])
+  }
+
+  const buatPesanan = async (p: PesananBaru) => {
+    const created = await api.createPesanan(p)
+    setPesanan(d => [created, ...d])
+  }
+
+  const terimaMasuk = async (m: BarangMasukBaru) => {
+    await api.createBarangMasuk(m)
+    await muatSemua()
+  }
+
+  const catatDipakai = async (d: BarangDigunakanBaru) => {
+    await api.createBarangDigunakan(d)
+    await muatSemua()
+  }
+
+  const tambahSupplier = async (s: SupplierBaru) => {
+    const created = await api.createToko(s)
+    setSuppliers(d => [...d, created])
+  }
+
+  const ubahSupplier = async (id: number, s: SupplierBaru) => {
+    const updated = await api.updateToko(id, s)
+    setSuppliers(d => d.map(x => (x.id === id ? updated : x)))
+    await muatSemua()
+  }
+
+  const linkBarang = async (idToko: number, idBarang: number) => {
+    await api.linkBarangToko(idToko, idBarang)
+    setBahan(await api.listBarang())
+  }
+
+  const unlinkBarang = async (idToko: number, idBarang: number) => {
+    await api.unlinkBarangToko(idToko, idBarang)
+    setBahan(await api.listBarang())
+  }
 
   return (
     <div className="app">
       <header>
         <div>
-          <small>Sultaf Restaurant · Supplier Directory System</small>
+          <small>Sultaf Restaurant · Inventory Flow System</small>
           <h1>{judul[tab]}</h1>
         </div>
         <ThemeToggle tema={tema} onUbah={setTema} />
       </header>
 
       <main>
-        {tab === 'dashboard' && (
-          <Dashboard supplier={suppliers} bahan={bahan} diminta={diminta} cek={cek} />
+        {apiError && (
+          <div className="card" style={{ borderColor: 'var(--bad)', color: 'var(--bad)', marginBottom: 12 }}>
+            {apiError}
+          </div>
         )}
-        {tab === 'koki' && (
-          <Koki
-            bahan={bahan}
-            suppliers={suppliers}
-            diminta={diminta}
-            onRestock={restock}
-            onTambah={tambahBahan}
-          />
-        )}
-        {tab === 'checklist' && <Checklist cek={cek} onToggle={toggle} onTambah={tambahCek} />}
-        {tab === 'supplier' && (
-          <Supplier
-            suppliers={suppliers}
-            bahan={bahan}
-            onTambah={tambahSupplier}
-            onUbah={ubahSupplier}
-          />
+        {loading ? (
+          <div className="card" style={{ color: 'var(--mut)' }}>Memuat data dari database…</div>
+        ) : (
+          <>
+            {tab === 'dashboard' && (
+              <Dashboard
+                supplier={suppliers}
+                bahan={bahan}
+                pesanan={pesanan}
+                barangMasuk={barangMasuk}
+                barangDigunakan={barangDigunakan}
+                cek={cek}
+              />
+            )}
+            {tab === 'koki' && (
+              <Koki
+                bahan={bahan}
+                suppliers={suppliers}
+                pesanan={pesanan}
+                barangMasuk={barangMasuk}
+                barangDigunakan={barangDigunakan}
+                onTambahBarang={tambahBarang}
+                onBuatPesanan={buatPesanan}
+                onTerimaMasuk={terimaMasuk}
+                onCatatDipakai={catatDipakai}
+              />
+            )}
+            {tab === 'checklist' && (
+              <Checklist cek={cek} onToggle={toggleCek} onTambah={tambahCek} />
+            )}
+            {tab === 'supplier' && (
+              <Supplier
+                suppliers={suppliers}
+                bahan={bahan}
+                pesanan={pesanan}
+                barangMasuk={barangMasuk}
+                onTambah={tambahSupplier}
+                onUbah={ubahSupplier}
+                onLinkBarang={linkBarang}
+                onUnlinkBarang={unlinkBarang}
+              />
+            )}
+          </>
         )}
       </main>
 

@@ -2,17 +2,36 @@ import { useState } from 'react'
 import ListRow from '../../components/ListRow/ListRow'
 import SupplierForm from '../../components/SupplierForm/SupplierForm'
 import SupplierDetail from '../../components/SupplierDetail/SupplierDetail'
-import type { Bahan, Supplier as SupplierTipe, SupplierBaru } from '../../types'
+import type {
+  Barang,
+  BarangMasuk,
+  Pesanan,
+  Supplier as SupplierTipe,
+  SupplierBaru,
+} from '../../types'
 import './Supplier.css'
 
 type Props = {
   suppliers: SupplierTipe[]
-  bahan: Bahan[]
-  onTambah: (s: SupplierBaru) => void
-  onUbah: (id: number, s: SupplierBaru) => void
+  bahan: Barang[]
+  pesanan: Pesanan[]
+  barangMasuk: BarangMasuk[]
+  onTambah: (s: SupplierBaru) => Promise<void> | void
+  onUbah: (id: number, s: SupplierBaru) => Promise<void> | void
+  onLinkBarang: (idToko: number, idBarang: number) => Promise<void>
+  onUnlinkBarang: (idToko: number, idBarang: number) => Promise<void>
 }
 
-export default function Supplier({ suppliers, bahan, onTambah, onUbah }: Props) {
+export default function Supplier({
+  suppliers,
+  bahan,
+  pesanan,
+  barangMasuk,
+  onTambah,
+  onUbah,
+  onLinkBarang,
+  onUnlinkBarang,
+}: Props) {
   const [q, setQ] = useState('')
   const [form, setForm] = useState<'tambah' | SupplierTipe | null>(null)
   const [terpilihId, setTerpilihId] = useState<number | null>(null)
@@ -25,9 +44,9 @@ export default function Supplier({ suppliers, bahan, onTambah, onUbah }: Props) 
       <SupplierForm
         awal={sedangEdit ? form : undefined}
         onBatal={() => setForm(null)}
-        onSimpan={s => {
-          if (sedangEdit) onUbah(form.id, s)
-          else onTambah(s)
+        onSimpan={async s => {
+          if (sedangEdit) await onUbah(form.id, s)
+          else await onTambah(s)
           setForm(null)
         }}
       />
@@ -39,6 +58,10 @@ export default function Supplier({ suppliers, bahan, onTambah, onUbah }: Props) 
       <SupplierDetail
         supplier={terpilih}
         bahan={bahan}
+        pesanan={pesanan}
+        barangMasuk={barangMasuk}
+        onLinkBarang={onLinkBarang}
+        onUnlinkBarang={onUnlinkBarang}
         onKembali={() => setTerpilihId(null)}
         onEdit={() => setForm(terpilih)}
       />
@@ -55,7 +78,7 @@ export default function Supplier({ suppliers, bahan, onTambah, onUbah }: Props) 
         <input
           className="sup-cari"
           type="search"
-          placeholder="Cari supplier atau kategori…"
+          placeholder="Cari toko atau jenis…"
           value={q}
           onChange={e => setQ(e.target.value)}
         />

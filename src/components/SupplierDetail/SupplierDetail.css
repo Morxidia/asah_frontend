@@ -71,3 +71,27 @@
   color: var(--mut);
   font-size: 14px;
 }
+
+.detail-unlink {
+  padding: 6px 10px;
+  min-height: 32px;
+  font-size: 12px;
+}
+
+.detail-link-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.detail-link-bar select {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}

@@ -1,3 +1,25 @@
+.koki-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 4px 0 12px;
+}
+
+.koki-tabs button {
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 13px;
+  background: var(--card);
+  color: var(--mut);
+  border: 1px solid var(--line);
+}
+
+.koki-tabs button.act {
+  background: var(--pri);
+  color: #fff;
+  border-color: var(--pri);
+}
+
 .koki-bar {
   display: flex;
   align-items: center;
@@ -15,4 +37,105 @@
 
 .koki-bar button {
   flex: none;
+}
+
+.flow-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.flow-form h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.flow-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.flow-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.flow-field input,
+.flow-field select {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.flow-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.flow-item-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.flow-item-row select {
+  flex: 1;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.flow-item-row input {
+  width: 84px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.flow-del {
+  min-height: 36px;
+  padding: 4px 10px;
+}
+
+.flow-add-line {
+  align-self: flex-start;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.flow-error {
+  color: var(--bad);
+  font-size: 13px;
+}
+
+.flow-kosong {
+  color: var(--mut);
+  font-size: 14px;
+  padding: 6px 0;
+}
+
+@media (min-width: 768px) {
+  .flow-grid {
+    grid-template-columns: 1fr 1fr;
+  }
 }

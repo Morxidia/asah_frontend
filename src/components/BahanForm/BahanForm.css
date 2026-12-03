@@ -30,6 +30,30 @@
   gap: 10px;
 }
 
+.bf-toko-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.bf-toko-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.bf-toko-item input {
+  width: auto;
+  padding: 0;
+}
+
 .bf-error {
   color: var(--bad);
   font-size: 13px;

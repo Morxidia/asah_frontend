@@ -1,17 +1,17 @@
-import type { Bahan } from '../../types'
+import type { Barang } from '../../types'
 import './ChartStok.css'
 
-type Props = { data: Bahan[] }
+type Props = { data: Barang[] }
 
 export default function ChartStok({ data }: Props) {
   return (
     <div>
       <p className="cs-ket">Stok dibanding batas minimum. Batang penuh berarti aman.</p>
       {data.map(b => {
-        const persen = Math.min(Math.round((b.stok / b.min) * 100), 100)
-        const menipis = b.stok < b.min
+        const persen = Math.min(Math.round((b.stock / b.min_stok) * 100), 100)
+        const menipis = b.stock < b.min_stok
         return (
-          <div className="cs-baris" key={b.nama}>
+          <div className="cs-baris" key={b.id}>
             <span className="cs-nama">{b.nama}</span>
             <div
               className="cs-track"
@@ -23,7 +23,7 @@ export default function ChartStok({ data }: Props) {
             >
               <div className={`cs-isi${menipis ? ' bad' : ''}`} style={{ width: `${persen}%` }} />
             </div>
-            <span className="cs-nilai">{b.stok}/{b.min} {b.satuan}</span>
+            <span className="cs-nilai">{b.stock}/{b.min_stok} {b.satuan}</span>
           </div>
         )
       })}
