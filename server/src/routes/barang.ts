@@ -1,5 +1,6 @@
+
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { db, withTransaction } from '../db.ts'
+import { prisma } from '../prisma.ts'
 import {
   HttpError,
   parsePositiveInt,
@@ -8,21 +9,6 @@ import {
   requireNumber,
   sendJson,
 } from '../http.ts'
-
-type BarangRow = {
-  id: number
-  nama: string
-  jenis: string
-  stock: number
-  min_stok: number
-  satuan: string
-}
-
-type LinkRow = {
-  id_barang: number
-  id_toko: number
-  nama_toko: string
-}
 
 type BarangBody = {
   nama?: unknown
@@ -33,44 +19,60 @@ type BarangBody = {
   toko_ids?: unknown
 }
 
-export function listBarangWithToko() {
-  const rows = db.prepare('SELECT * FROM barang ORDER BY id ASC').all() as BarangRow[]
-  const links = db
-    .prepare(
-      `SELECT bt.id_barang, bt.id_toko, t.nama AS nama_toko
-       FROM barang_dan_toko bt
-       JOIN toko t ON t.id = bt.id_toko
-       ORDER BY t.nama ASC`
-    )
-    .all() as LinkRow[]
-
-  const byBarang = new Map<number, { id: number; nama: string }[]>()
-  for (const l of links) {
-    const arr = byBarang.get(l.id_barang) ?? []
-    arr.push({ id: l.id_toko, nama: l.nama_toko })
-    byBarang.set(l.id_barang, arr)
+function parseTokoIds(raw: unknown): number[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new HttpError(400, 'Pilih minimal satu toko/supplier')
   }
+
+  const unique = new Set<number>()
+
+  for (const val of raw) {
+    unique.add(parsePositiveInt(String(val), 'ID toko'))
+  }
+
+  return [...unique]
+}
+
+// Mengambil bahan baku beserta daftar toko pemasoknya
+async function listBarangWithToko() {
+  const rows = await prisma.bahanBaku.findMany({
+    orderBy: { id: 'asc' },
+    include: {
+      BahanToko: {
+        include: {
+          Toko: true,
+        },
+      },
+    },
+  })
 
   return rows.map(b => ({
     id: b.id,
     nama: b.nama,
     jenis: b.jenis,
-    stock: b.stock,
-    min_stok: b.min_stok,
+    stock: Number(b.stokTotal),
+    min_stok: Number(b.stokMinimum),
     satuan: b.satuan,
-    toko: byBarang.get(b.id) ?? [],
+    toko: b.BahanToko
+      .map(link => ({
+        id: link.Toko.id,
+        nama: link.Toko.nama,
+      }))
+      .sort((a, b) => a.nama.localeCompare(b.nama)),
   }))
 }
 
-function parseTokoIds(raw: unknown): number[] {
-  if (!Array.isArray(raw) || raw.length === 0) {
-    throw new HttpError(400, 'Pilih minimal satu toko/supplier')
+async function validateTokoExists(tokoIds: number[]) {
+  const toko = await prisma.toko.findMany({
+    where: {
+      id: { in: tokoIds },
+    },
+    select: { id: true },
+  })
+
+  if (toko.length !== tokoIds.length) {
+    throw new HttpError(400, 'Salah satu ID toko tidak ditemukan')
   }
-  const unique = new Set<number>()
-  for (const val of raw) {
-    unique.add(parsePositiveInt(String(val), 'ID toko'))
-  }
-  return [...unique]
 }
 
 export async function handleBarang(
@@ -83,13 +85,16 @@ export async function handleBarang(
 
   // GET /api/barang
   if (method === 'GET' && segments.length === 1) {
-    sendJson(res, 200, listBarangWithToko())
+    const rows = await listBarangWithToko()
+
+    sendJson(res, 200, rows)
     return true
   }
 
   // POST /api/barang
   if (method === 'POST' && segments.length === 1) {
     const body = await readJson<BarangBody>(req)
+
     const nama = requireNonEmptyString(body.nama, 'Nama barang')
     const jenis = requireNonEmptyString(body.jenis, 'Jenis barang')
     const stock = requireNumber(body.stock, 'Stok awal', 0, true)
@@ -97,46 +102,77 @@ export async function handleBarang(
     const satuan = requireNonEmptyString(body.satuan, 'Satuan')
     const tokoIds = parseTokoIds(body.toko_ids)
 
-    const id = withTransaction(() => {
-      const info = db
-        .prepare(
-          'INSERT INTO barang (nama, jenis, stock, min_stok, satuan) VALUES (?, ?, ?, ?, ?)'
-        )
-        .run(nama, jenis, stock, minStok, satuan)
-      const barangId = Number(info.lastInsertRowid)
-      const linkStmt = db.prepare(
-        'INSERT INTO barang_dan_toko (id_barang, id_toko) VALUES (?, ?)'
-      )
-      for (const tokoId of tokoIds) {
-        linkStmt.run(barangId, tokoId)
-      }
-      return barangId
+    await validateTokoExists(tokoIds)
+
+    const created = await prisma.$transaction(async tx => {
+      const bahan = await tx.bahanBaku.create({
+        data: {
+          nama,
+          jenis,
+          stokTotal: stock,
+          stokMinimum: minStok,
+          satuan,
+        },
+      })
+
+      await tx.bahanToko.createMany({
+        data: tokoIds.map(tokoId => ({
+          bahanId: bahan.id,
+          tokoId,
+        })),
+      })
+
+      return bahan
     })
 
-    const created = listBarangWithToko().find(b => b.id === id)
-    sendJson(res, 201, created)
+    const result = (await listBarangWithToko()).find(
+      b => b.id === created.id
+    )
+
+    sendJson(res, 201, result)
     return true
   }
 
-  // PUT /api/barang/:id/toko -> replace linked Toko for this Barang
-  if (method === 'PUT' && segments.length === 3 && segments[2] === 'toko') {
+  // PUT /api/barang/:id/toko
+  // Mengganti seluruh daftar toko pemasok bahan baku
+  if (
+    method === 'PUT' &&
+    segments.length === 3 &&
+    segments[2] === 'toko'
+  ) {
     const idBarang = parsePositiveInt(segments[1], 'ID barang')
+
     const body = await readJson<{ toko_ids?: unknown }>(req)
     const tokoIds = parseTokoIds(body.toko_ids)
 
-    withTransaction(() => {
-      const exists = db.prepare('SELECT id FROM barang WHERE id = ?').get(idBarang)
-      if (!exists) throw new HttpError(404, 'Barang tidak ditemukan')
-      db.prepare('DELETE FROM barang_dan_toko WHERE id_barang = ?').run(idBarang)
-      const linkStmt = db.prepare(
-        'INSERT INTO barang_dan_toko (id_barang, id_toko) VALUES (?, ?)'
-      )
-      for (const tokoId of tokoIds) {
-        linkStmt.run(idBarang, tokoId)
-      }
+    const bahan = await prisma.bahanBaku.findUnique({
+      where: { id: idBarang },
+      select: { id: true },
     })
 
-    const updated = listBarangWithToko().find(b => b.id === idBarang)
+    if (!bahan) {
+      throw new HttpError(404, 'Barang tidak ditemukan')
+    }
+
+    await validateTokoExists(tokoIds)
+
+    await prisma.$transaction(async tx => {
+      await tx.bahanToko.deleteMany({
+        where: { bahanId: idBarang },
+      })
+
+      await tx.bahanToko.createMany({
+        data: tokoIds.map(tokoId => ({
+          bahanId: idBarang,
+          tokoId,
+        })),
+      })
+    })
+
+    const updated = (await listBarangWithToko()).find(
+      b => b.id === idBarang
+    )
+
     sendJson(res, 200, updated)
     return true
   }

@@ -12,23 +12,81 @@ import type {
   SupplierBaru,
 } from '../types'
 
+const TOKEN_KEY = 'asah_kece_token'
+
+export type AuthUser = {
+  id: number
+  nama: string
+  username: string
+  role: 'STAFF' | 'BOSS'
+}
+
+type LoginResponse = {
+  token: string
+  user: AuthUser
+}
+
+function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+function saveToken(token: string): void {
+  localStorage.setItem(TOKEN_KEY, token)
+}
+
+function clearToken(): void {
+  localStorage.removeItem(TOKEN_KEY)
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers)
+
+  headers.set('Content-Type', 'application/json')
+
+  const token = getToken()
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
   const res = await fetch(path, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    headers,
   })
 
   const data = (await res.json().catch(() => ({}))) as { error?: string } & T
+
   if (!res.ok) {
+    if (res.status === 401 && path !== '/api/auth/login') {
+      clearToken()
+    }
+
     throw new Error(data.error || `Permintaan gagal (${res.status})`)
   }
+
   return data
 }
 
 export const api = {
+  // Autentikasi
+  login: async (username: string, password: string): Promise<AuthUser> => {
+    const result = await request<LoginResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    })
+
+    saveToken(result.token)
+    return result.user
+  },
+
+  me: async (): Promise<AuthUser> => {
+    const result = await request<{ user: AuthUser }>('/api/auth/me')
+    return result.user
+  },
+
+  logout: (): void => {
+    clearToken()
+  },
+
   // Toko / Supplier
   listToko: () => request<Supplier[]>('/api/toko'),
   createToko: (body: SupplierBaru) =>
@@ -54,16 +112,25 @@ export const api = {
   // Barang
   listBarang: () => request<Barang[]>('/api/barang'),
   createBarang: (body: BarangBaru) =>
-    request<Barang>('/api/barang', { method: 'POST', body: JSON.stringify(body) }),
+    request<Barang>('/api/barang', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 
   // Alur Barang: Pesanan -> Barang Masuk -> Barang Digunakan
   listPesanan: () => request<Pesanan[]>('/api/pesanan'),
   createPesanan: (body: PesananBaru) =>
-    request<Pesanan>('/api/pesanan', { method: 'POST', body: JSON.stringify(body) }),
+    request<Pesanan>('/api/pesanan', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 
   listBarangMasuk: () => request<BarangMasuk[]>('/api/barang-masuk'),
   createBarangMasuk: (body: BarangMasukBaru) =>
-    request<BarangMasuk>('/api/barang-masuk', { method: 'POST', body: JSON.stringify(body) }),
+    request<BarangMasuk>('/api/barang-masuk', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 
   listBarangDigunakan: () => request<BarangDigunakan[]>('/api/barang-digunakan'),
   createBarangDigunakan: (body: BarangDigunakanBaru) =>
@@ -75,9 +142,14 @@ export const api = {
   // Checklist
   listChecklist: () => request<CekItem[]>('/api/checklist'),
   createChecklist: (teks: string) =>
-    request<CekItem>('/api/checklist', { method: 'POST', body: JSON.stringify({ teks }) }),
+    request<CekItem>('/api/checklist', {
+      method: 'POST',
+      body: JSON.stringify({ teks }),
+    }),
   toggleChecklist: (id: number) =>
-    request<CekItem>(`/api/checklist/${id}/toggle`, { method: 'PATCH' }),
+    request<CekItem>(`/api/checklist/${id}/toggle`, {
+      method: 'PATCH',
+    }),
 
   // Chatbot
   sendChat: (pesan: string, riwayat: unknown[]) =>
