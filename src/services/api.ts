@@ -13,6 +13,7 @@ import type {
 } from '../types'
 
 const TOKEN_KEY = 'asah_kece_token'
+export const SESI_HABIS = 'asah-kece:sesi-habis'
 
 export type AuthUser = {
   id: number
@@ -58,6 +59,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     if (res.status === 401 && path !== '/api/auth/login') {
       clearToken()
+      window.dispatchEvent(new Event(SESI_HABIS))
     }
 
     throw new Error(data.error || `Permintaan gagal (${res.status})`)
@@ -68,6 +70,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   // Autentikasi
+  hasToken: (): boolean => getToken() !== null,
+
   login: async (username: string, password: string): Promise<AuthUser> => {
     const result = await request<LoginResponse>('/api/auth/login', {
       method: 'POST',

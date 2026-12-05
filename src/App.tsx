@@ -7,7 +7,7 @@ import Koki from './pages/Koki/Koki'
 import Checklist from './pages/Checklist/Checklist'
 import Supplier from './pages/Supplier/Supplier'
 import ChatBot from './components/ChatBot/ChatBox'
-import { api } from './services/api'
+import { api, type AuthUser } from './services/api'
 import type {
   Barang,
   BarangBaru,
@@ -51,7 +51,9 @@ const fetchAllData = () =>
     api.listChecklist(),
   ])
 
-export default function App() {
+type Props = { user: AuthUser; onKeluar: () => void }
+
+export default function App({ user, onKeluar }: Props) {
   const [tab, setTab] = useState<Tab>('dashboard')
   const [cek, setCek] = useState<CekItem[]>([])
   const [suppliers, setSuppliers] = useState<SupplierTipe[]>([])
@@ -180,7 +182,11 @@ export default function App() {
           <small>Sultaf Restaurant · Inventory Flow System</small>
           <h1>{judul[tab]}</h1>
         </div>
-        <ThemeToggle tema={tema} onUbah={setTema} />
+          <div className="header-aksi">
+          <span className="header-user">{user.nama} · {user.role}</span>
+          <ThemeToggle tema={tema} onUbah={setTema} />
+          <button className="ghost" onClick={onKeluar}>Keluar</button>
+        </div>
       </header>
 
       <main>

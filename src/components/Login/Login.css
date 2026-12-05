@@ -1,0 +1,94 @@
+.login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 16px;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 380px;
+  padding: 28px 24px;
+}
+
+.login-form small {
+  color: var(--mut);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.login-form h1 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  color: var(--pri);
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--mut);
+}
+
+.login-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.login-password {
+  display: flex;
+  gap: 8px;
+}
+
+.login-password button {
+  flex-shrink: 0;
+  font-size: 13px;
+}
+
+.login-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.login-error,
+.login-info {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.login-error {
+  background: var(--badb);
+  color: var(--bad);
+}
+
+.login-info {
+  background: var(--warnb);
+  color: var(--warn);
+}
+
+.header-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.header-user {
+  font-size: 13px;
+  color: var(--mut);
+}
