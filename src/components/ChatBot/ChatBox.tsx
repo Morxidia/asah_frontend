@@ -7,7 +7,7 @@ import './ChatBot.css'
 const sapaan: Pesan = {
   id: 0,
   dari: 'bot',
-  teks: 'Halo! Saya asisten Sultaf Restaurant. Fitur ini masih dalam pengembangan, tapi tampilan obrolannya sudah bisa dicoba.',
+  teks: 'Halo! Saya asisten Sultaf Restaurant. Fitur ini masih dalam pengembangan.',
 }
 
 const IkonChat = () => (
