@@ -61,17 +61,16 @@ const server = createServer(async (req, res) => {
       segments[1] === 'login'
 
     // Semua endpoint selain login wajib memiliki JWT valid
-    if (!isLogin) {
-      await authenticate(req)
-    }
+    const authUser = isLogin ? null : await authenticate(req)
+    const userId = authUser?.id ?? 1
 
     // Meneruskan permintaan ke route yang sesuai
     const handled =
       (await handleAuth(method, segments, req, res)) ||
       (await handleToko(method, segments, req, res)) ||
       (await handleBarang(method, segments, req, res)) ||
-      (await handleFlow(method, segments, req, res)) ||
-      (await handleKitchen(method, segments, req, res)) ||
+      (await handleFlow(method, segments, req, res, userId)) ||
+      (await handleKitchen(method, segments, req, res, userId)) ||
       (await handleChecklist(method, segments, req, res)) ||
       (await handleChat(method, segments, req, res))
 

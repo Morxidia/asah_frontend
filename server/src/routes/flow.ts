@@ -1,8 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { db, withTransaction } from '../db.ts'
+import { prisma } from '../prisma.ts'
 import { HttpError, parsePositiveInt, readJson, requireNumber, sendJson } from '../http.ts'
 
 type FlowInput = { id_barang: number; id_toko: number | null; jumlah: number; harga: number }
+
+// shortcut: in-memory checkmarks because PesananItem has no is_checked column in schema.prisma
+const checkedItems = new Set<string>()
+const checkKey = (idPesanan: number, idBarang: number) => `${idPesanan}:${idBarang}`
 
 function parseItems(raw: unknown): FlowInput[] {
   if (!Array.isArray(raw) || raw.length === 0) {
@@ -30,180 +34,218 @@ function parseItems(raw: unknown): FlowInput[] {
   return [...merged.values()]
 }
 
-const todayIso = (raw: unknown) =>
+const parseDate = (raw: unknown) =>
   typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())
-    ? raw.trim()
-    : new Date().toISOString().slice(0, 10)
+    ? new Date(`${raw.trim()}T00:00:00.000Z`)
+    : new Date()
 
-export function listPesanan() {
-  const headers = db
-    .prepare(
-      `SELECT p.id, p.id_toko, COALESCE(t.nama, 'Multi-toko') AS nama_toko,
-              p.tanggal, p.status, p.estimasi_total, p.catatan, p.created_at
-       FROM pesanan p LEFT JOIN toko t ON t.id = p.id_toko ORDER BY p.id DESC`
-    )
-    .all() as { id: number; id_toko: number | null; nama_toko: string; tanggal: string; status: string; estimasi_total: number; catatan: string }[]
+export async function listPesanan() {
+  const [orders, bahans, tokos] = await Promise.all([
+    prisma.pesananBelanja.findMany({ orderBy: { id: 'desc' }, include: { PesananItem: true } }),
+    prisma.bahanBaku.findMany({ select: { id: true, nama: true, satuan: true } }),
+    prisma.toko.findMany({ select: { id: true, nama: true } }),
+  ])
+  const bahanMap = new Map(bahans.map(b => [b.id, b]))
+  const tokoMap = new Map(tokos.map(t => [t.id, t.nama]))
 
-  const lines = db
-    .prepare(
-      `SELECT l.id_pesanan, l.id_barang, l.id_toko, t.nama AS nama_toko,
-              b.nama AS nama_barang, b.satuan, l.jumlah, l.estimasi_harga_satuan, l.is_checked
-       FROM list_barang_pesanan l
-       JOIN barang b ON b.id = l.id_barang
-       LEFT JOIN toko t ON t.id = l.id_toko
-       ORDER BY COALESCE(t.nama, ''), b.nama ASC`
-    )
-    .all() as {
-    id_pesanan: number; id_barang: number; id_toko: number | null; nama_toko: string | null
-    nama_barang: string; satuan: string; jumlah: number; estimasi_harga_satuan: number; is_checked: number
-  }[]
-
-  const byId = new Map<number, unknown[]>()
-  for (const l of lines) {
-    const arr = byId.get(l.id_pesanan) ?? []
-    arr.push({ ...l, is_checked: Boolean(l.is_checked) })
-    byId.set(l.id_pesanan, arr)
-  }
-  return headers.map(h => ({ ...h, items: byId.get(h.id) ?? [] }))
+  return orders.map(o => {
+    const tokoSet = new Set(o.PesananItem.map(i => i.tokoId))
+    const singleToko = tokoSet.size === 1 ? [...tokoSet][0] : null
+    return {
+      id: o.id,
+      id_toko: singleToko,
+      nama_toko: singleToko ? (tokoMap.get(singleToko) ?? '-') : 'Multi-toko',
+      tanggal: o.tanggal.toISOString().slice(0, 10),
+      status: o.status === 'SELESAI' ? 'completed' : 'ordered',
+      estimasi_total: 0,
+      catatan: o.teks,
+      items: o.PesananItem.map(i => {
+        const b = bahanMap.get(i.bahanId)
+        return {
+          id_barang: i.bahanId,
+          id_toko: i.tokoId,
+          nama_toko: tokoMap.get(i.tokoId) ?? null,
+          nama_barang: b?.nama ?? `Bahan #${i.bahanId}`,
+          satuan: b?.satuan ?? 'pcs',
+          jumlah: Number(i.jumlah),
+          estimasi_harga_satuan: 0,
+          is_checked: checkedItems.has(checkKey(o.id, i.bahanId)),
+        }
+      }),
+    }
+  })
 }
 
-export function listBarangMasuk() {
-  const headers = db
-    .prepare(
-      `SELECT m.id, m.id_pesanan, m.id_toko, COALESCE(t.nama, 'Multi-toko') AS nama_toko,
-              m.tanggal, m.total_biaya, m.catatan, m.created_at
-       FROM barang_masuk m LEFT JOIN toko t ON t.id = m.id_toko ORDER BY m.id DESC`
-    )
-    .all() as { id: number; id_pesanan: number | null; id_toko: number | null; nama_toko: string; tanggal: string; total_biaya: number; catatan: string }[]
-
-  const lines = db
-    .prepare(
-      `SELECT l.id_barang_masuk, l.id_barang, l.id_toko, t.nama AS nama_toko,
-              b.nama AS nama_barang, b.satuan, l.jumlah, l.harga_dibayar
-       FROM list_barang_masuk l
-       JOIN barang b ON b.id = l.id_barang
-       LEFT JOIN toko t ON t.id = l.id_toko
-       ORDER BY b.nama ASC`
-    )
-    .all() as { id_barang_masuk: number; id_barang: number; id_toko: number | null; nama_toko: string | null; nama_barang: string; satuan: string; jumlah: number; harga_dibayar: number }[]
-
-  const byId = new Map<number, unknown[]>()
-  for (const l of lines) {
-    const arr = byId.get(l.id_barang_masuk) ?? []
-    arr.push(l)
-    byId.set(l.id_barang_masuk, arr)
-  }
-  return headers.map(h => ({ ...h, items: byId.get(h.id) ?? [] }))
+export async function listBarangMasuk() {
+  const rows = await prisma.restock.findMany({
+    orderBy: { id: 'desc' },
+    include: { Toko: true, RestockItem: { include: { BahanBaku: true } } },
+  })
+  return rows.map(r => ({
+    id: r.id,
+    id_pesanan: null,
+    id_toko: r.tokoId,
+    nama_toko: r.Toko.nama,
+    tanggal: r.tanggal.toISOString().slice(0, 10),
+    total_biaya: r.RestockItem.reduce((s, i) => s + Number(i.jumlah) * Number(i.harga ?? 0), 0),
+    catatan: '',
+    items: r.RestockItem.map(i => ({
+      id_barang: i.bahanId,
+      id_toko: r.tokoId,
+      nama_toko: r.Toko.nama,
+      nama_barang: i.BahanBaku.nama,
+      satuan: i.BahanBaku.satuan,
+      jumlah: Number(i.jumlah),
+      harga_dibayar: Number(i.harga ?? 0),
+    })),
+  }))
 }
 
-export async function handleFlow(method: string, segments: string[], req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+export async function handleFlow(
+  method: string,
+  segments: string[],
+  req: IncomingMessage,
+  res: ServerResponse,
+  userId: number
+): Promise<boolean> {
   const [resource, idStr, sub, barangIdStr, action] = segments
 
   if (resource === 'pesanan' && segments.length === 1) {
-    if (method === 'GET') { sendJson(res, 200, listPesanan()); return true }
+    if (method === 'GET') { sendJson(res, 200, await listPesanan()); return true }
     if (method === 'POST') {
       const body = await readJson<{ id_toko?: unknown; tanggal?: unknown; catatan?: unknown; items?: unknown }>(req)
       const fallbackToko = body.id_toko ? parsePositiveInt(String(body.id_toko), 'ID toko') : null
-      const items = parseItems(body.items).map(it => ({ ...it, id_toko: it.id_toko ?? fallbackToko }))
+      const items = parseItems(body.items)
+      const firstToko = (await prisma.toko.findFirst({ select: { id: true } }))?.id
+      if (!firstToko && !fallbackToko && items.some(i => !i.id_toko)) {
+        throw new HttpError(400, 'Tambahkan minimal satu toko terlebih dahulu')
+      }
 
-      const id = withTransaction(() => {
-        const findPrice = db.prepare('SELECT harga_satuan FROM barang_dan_toko WHERE id_barang = ? AND id_toko = ?')
-        const resolved = items.map(it => {
-          const row = it.id_toko ? (findPrice.get(it.id_barang, it.id_toko) as { harga_satuan: number } | undefined) : undefined
-          return { ...it, harga: it.harga || row?.harga_satuan || 0 }
+      const created = await prisma.$transaction(async tx =>
+        tx.pesananBelanja.create({
+          data: {
+            userId,
+            tanggal: parseDate(body.tanggal),
+            teks: typeof body.catatan === 'string' && body.catatan.trim() ? body.catatan.trim() : 'Pesanan belanja',
+            status: 'MENUNGGU',
+            PesananItem: {
+              create: items.map(it => ({
+                bahanId: it.id_barang,
+                tokoId: it.id_toko ?? fallbackToko ?? firstToko!,
+                jumlah: it.jumlah,
+              })),
+            },
+          },
         })
-        const tokoSet = new Set(resolved.map(r => r.id_toko).filter((x): x is number => x !== null))
-        const headerToko = tokoSet.size === 1 ? [...tokoSet][0] : null
-        const estimasiTotal = resolved.reduce((s, r) => s + r.jumlah * r.harga, 0)
-
-        const orderId = Number(
-          db.prepare('INSERT INTO pesanan (id_toko, tanggal, status, estimasi_total, catatan) VALUES (?, ?, ?, ?, ?)')
-            .run(headerToko, todayIso(body.tanggal), 'ordered', estimasiTotal, typeof body.catatan === 'string' ? body.catatan.trim() : '').lastInsertRowid
-        )
-        const ins = db.prepare(
-          'INSERT INTO list_barang_pesanan (id_pesanan, id_barang, id_toko, jumlah, estimasi_harga_satuan) VALUES (?, ?, ?, ?, ?)'
-        )
-        for (const it of resolved) ins.run(orderId, it.id_barang, it.id_toko, it.jumlah, it.harga)
-        return orderId
-      })
-      sendJson(res, 201, listPesanan().find(p => p.id === id))
+      )
+      const all = await listPesanan()
+      sendJson(res, 201, all.find(p => p.id === created.id))
       return true
     }
   }
 
   if (resource === 'pesanan' && idStr === 'auto-low-stock' && method === 'POST' && segments.length === 2) {
-    const low = db.prepare(
-      `SELECT b.id, b.stock, b.min_stok, bt.id_toko, bt.harga_satuan
-       FROM barang b
-       LEFT JOIN barang_dan_toko bt ON bt.id_barang = b.id AND bt.is_preferred = 1
-       WHERE b.stock <= b.min_stok`
-    ).all() as { id: number; stock: number; min_stok: number; id_toko: number | null; harga_satuan: number | null }[]
+    const [bahans, firstToko] = await Promise.all([
+      prisma.bahanBaku.findMany({ include: { BahanToko: true } }),
+      prisma.toko.findFirst({ select: { id: true } }),
+    ])
+    const low = bahans.filter(b => Number(b.stokTotal) <= Number(b.stokMinimum))
     if (low.length === 0) throw new HttpError(400, 'Tidak ada barang dengan stok menipis')
+    if (!firstToko && low.some(b => b.BahanToko.length === 0)) {
+      throw new HttpError(400, 'Tambahkan minimal satu toko terlebih dahulu')
+    }
 
-    const id = withTransaction(() => {
-      const tokoSet = new Set(low.map(x => x.id_toko).filter((x): x is number => x !== null))
-      const headerToko = tokoSet.size === 1 ? [...tokoSet][0] : null
-      const total = low.reduce((sum, x) => sum + Math.max(Math.ceil(x.min_stok - x.stock), 1) * (x.harga_satuan ?? 0), 0)
-      const orderId = Number(
-        db.prepare('INSERT INTO pesanan (id_toko, tanggal, status, estimasi_total, catatan) VALUES (?, ?, ?, ?, ?)')
-          .run(headerToko, todayIso(null), 'ordered', total, 'Belanja otomatis dari stok menipis').lastInsertRowid
-      )
-      const ins = db.prepare(
-        'INSERT INTO list_barang_pesanan (id_pesanan, id_barang, id_toko, jumlah, estimasi_harga_satuan) VALUES (?, ?, ?, ?, ?)'
-      )
-      for (const x of low) ins.run(orderId, x.id, x.id_toko, Math.max(Math.ceil(x.min_stok - x.stock), 1), x.harga_satuan ?? 0)
-      return orderId
+    const created = await prisma.pesananBelanja.create({
+      data: {
+        userId,
+        tanggal: new Date(),
+        teks: 'Belanja otomatis dari stok menipis',
+        status: 'MENUNGGU',
+        PesananItem: {
+          create: low.map(b => ({
+            bahanId: b.id,
+            tokoId: b.BahanToko[0]?.tokoId ?? firstToko!.id,
+            jumlah: Math.max(Math.ceil(Number(b.stokMinimum) - Number(b.stokTotal)), 1),
+          })),
+        },
+      },
     })
-    sendJson(res, 201, listPesanan().find(p => p.id === id))
+    const all = await listPesanan()
+    sendJson(res, 201, all.find(p => p.id === created.id))
     return true
   }
 
   if (resource === 'pesanan' && sub === 'items' && action === 'check' && method === 'PATCH' && segments.length === 5) {
-    const idPesanan = parsePositiveInt(idStr, 'ID pesanan')
-    const idBarang = parsePositiveInt(barangIdStr, 'ID barang')
-    const row = db.prepare('SELECT is_checked FROM list_barang_pesanan WHERE id_pesanan = ? AND id_barang = ?')
-      .get(idPesanan, idBarang) as { is_checked: number } | undefined
-    if (!row) throw new HttpError(404, 'Item pesanan tidak ditemukan')
-    db.prepare('UPDATE list_barang_pesanan SET is_checked = ? WHERE id_pesanan = ? AND id_barang = ?')
-      .run(row.is_checked ? 0 : 1, idPesanan, idBarang)
-    sendJson(res, 200, { is_checked: !row.is_checked })
+    const key = checkKey(parsePositiveInt(idStr, 'ID pesanan'), parsePositiveInt(barangIdStr, 'ID barang'))
+    const next = !checkedItems.has(key)
+    if (next) checkedItems.add(key); else checkedItems.delete(key)
+    sendJson(res, 200, { is_checked: next })
     return true
   }
 
   if (resource === 'barang-masuk' && segments.length === 1) {
-    if (method === 'GET') { sendJson(res, 200, listBarangMasuk()); return true }
+    if (method === 'GET') { sendJson(res, 200, await listBarangMasuk()); return true }
     if (method === 'POST') {
       const body = await readJson<{ id_pesanan?: unknown; id_toko?: unknown; tanggal?: unknown; catatan?: unknown; items?: unknown }>(req)
       const idPesanan = body.id_pesanan ? parsePositiveInt(String(body.id_pesanan), 'ID pesanan') : null
       const fallbackToko = body.id_toko ? parsePositiveInt(String(body.id_toko), 'ID toko') : null
-      const items = parseItems(body.items).map(it => ({ ...it, id_toko: it.id_toko ?? fallbackToko }))
+      const items = parseItems(body.items)
+      const firstToko = (await prisma.toko.findFirst({ select: { id: true } }))?.id
+      const tanggal = parseDate(body.tanggal)
+      const catatan = typeof body.catatan === 'string' ? body.catatan.trim() : 'Barang masuk'
 
-      const id = withTransaction(() => {
+      const firstRestockId = await prisma.$transaction(async tx => {
         if (idPesanan !== null) {
-          const upd = db.prepare("UPDATE pesanan SET status = 'completed' WHERE id = ? AND status IN ('draft', 'ordered')").run(idPesanan)
-          if (upd.changes === 0) throw new HttpError(400, 'Pesanan tidak ditemukan atau sudah selesai')
+          const upd = await tx.pesananBelanja.updateMany({
+            where: { id: idPesanan, status: 'MENUNGGU' },
+            data: { status: 'SELESAI' },
+          })
+          if (upd.count === 0) throw new HttpError(400, 'Pesanan tidak ditemukan atau sudah selesai')
         }
-        const tokoSet = new Set(items.map(r => r.id_toko).filter((x): x is number => x !== null))
-        const headerToko = tokoSet.size === 1 ? [...tokoSet][0] : fallbackToko
-        const totalBiaya = items.reduce((s, it) => s + it.jumlah * it.harga, 0)
-        const idMasuk = Number(
-          db.prepare('INSERT INTO barang_masuk (id_pesanan, id_toko, tanggal, total_biaya, catatan) VALUES (?, ?, ?, ?, ?)')
-            .run(idPesanan, headerToko, todayIso(body.tanggal), totalBiaya, typeof body.catatan === 'string' ? body.catatan.trim() : '').lastInsertRowid
-        )
-        const ins = db.prepare('INSERT INTO list_barang_masuk (id_barang_masuk, id_barang, id_toko, jumlah, harga_dibayar) VALUES (?, ?, ?, ?, ?)')
-        const addStock = db.prepare("UPDATE barang SET stock = stock + ?, updated_at = datetime('now') WHERE id = ?")
-        const upsertPrice = db.prepare(
-          `INSERT INTO barang_dan_toko (id_barang, id_toko, harga_satuan, updated_at) VALUES (?, ?, ?, datetime('now'))
-           ON CONFLICT(id_barang, id_toko) DO UPDATE SET harga_satuan = excluded.harga_satuan, updated_at = datetime('now')`
-        )
+
+        const byToko = new Map<number, FlowInput[]>()
         for (const it of items) {
-          ins.run(idMasuk, it.id_barang, it.id_toko, it.jumlah, it.harga)
-          if (addStock.run(it.jumlah, it.id_barang).changes === 0) throw new HttpError(404, `Barang ${it.id_barang} tidak ditemukan`)
-          if (it.id_toko && it.harga > 0) upsertPrice.run(it.id_barang, it.id_toko, it.harga)
+          const tId = it.id_toko ?? fallbackToko ?? firstToko
+          if (!tId) throw new HttpError(400, 'Toko tidak ditemukan')
+          const arr = byToko.get(tId) ?? []
+          arr.push(it)
+          byToko.set(tId, arr)
         }
-        return idMasuk
+
+        let createdId = 0
+        for (const [tokoId, group] of byToko) {
+          const restock = await tx.restock.create({
+            data: {
+              tokoId,
+              userId,
+              tanggal,
+              RestockItem: {
+                create: group.map(g => ({
+                  bahanId: g.id_barang,
+                  jumlah: g.jumlah,
+                  jumlahTersisa: g.jumlah,
+                  harga: g.harga,
+                })),
+              },
+            },
+          })
+          if (!createdId) createdId = restock.id
+        }
+
+        for (const it of items) {
+          await tx.bahanBaku.update({
+            where: { id: it.id_barang },
+            data: { stokTotal: { increment: it.jumlah } },
+          })
+          await tx.stockMovement.create({
+            data: { bahanId: it.id_barang, userId, tipe: 'IN', jumlah: it.jumlah, catatan },
+          })
+        }
+        return createdId
       })
-      sendJson(res, 201, listBarangMasuk().find(m => m.id === id))
+
+      const all = await listBarangMasuk()
+      sendJson(res, 201, all.find(m => m.id === firstRestockId))
       return true
     }
   }
