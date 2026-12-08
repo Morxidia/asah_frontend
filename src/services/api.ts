@@ -128,6 +128,14 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  autoOrderLowStock: () =>
+    request<Pesanan>('/api/pesanan/auto-low-stock', {
+      method: 'POST',
+    }),
+  toggleOrderItemCheck: (idPesanan: number, idBarang: number) =>
+    request<{ is_checked: boolean }>(`/api/pesanan/${idPesanan}/items/${idBarang}/check`, {
+      method: 'PATCH',
+    }),
 
   listBarangMasuk: () => request<BarangMasuk[]>('/api/barang-masuk'),
   createBarangMasuk: (body: BarangMasukBaru) =>

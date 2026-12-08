@@ -4,6 +4,7 @@ import BottomNav from './components/BottomNav/BottomNav'
 import ThemeToggle from './components/Theme/Theme'
 import Dashboard from './pages/Dashboard/Dashboard'
 import Koki from './pages/Koki/Koki'
+import PesananPage from './pages/Pesanan/Pesanan'
 import Checklist from './pages/Checklist/Checklist'
 import Supplier from './pages/Supplier/Supplier'
 import ChatBot from './components/ChatBot/ChatBox'
@@ -26,7 +27,8 @@ import type {
 
 const judul: Record<Tab, string> = {
   dashboard: 'Dashboard',
-  koki: 'Alur & Stok Barang',
+  koki: 'Stok Harian',
+  pesanan: 'Pesanan & Belanja',
   checklist: 'Checklist',
   supplier: 'Direktori Toko',
 }
@@ -144,6 +146,27 @@ export default function App({ user, onKeluar }: Props) {
     setPesanan(d => [created, ...d])
   }
 
+  const autoOrderLowStock = async () => {
+    const created = await api.autoOrderLowStock()
+    setPesanan(d => [created, ...d])
+  }
+
+  const toggleOrderItemCheck = async (idPesanan: number, idBarang: number) => {
+    const { is_checked } = await api.toggleOrderItemCheck(idPesanan, idBarang)
+    setPesanan(list =>
+      list.map(p =>
+        p.id === idPesanan
+          ? {
+              ...p,
+              items: p.items.map(it =>
+                it.id_barang === idBarang ? { ...it, is_checked } : it
+              ),
+            }
+          : p
+      )
+    )
+  }
+
   const terimaMasuk = async (m: BarangMasukBaru) => {
     await api.createBarangMasuk(m)
     await muatSemua()
@@ -220,6 +243,17 @@ export default function App({ user, onKeluar }: Props) {
                 onBuatPesanan={buatPesanan}
                 onTerimaMasuk={terimaMasuk}
                 onCatatDipakai={catatDipakai}
+              />
+            )}
+            {tab === 'pesanan' && (
+              <PesananPage
+                bahan={bahan}
+                suppliers={suppliers}
+                pesanan={pesanan}
+                onBuatPesanan={buatPesanan}
+                onAutoOrder={autoOrderLowStock}
+                onToggleItemCheck={toggleOrderItemCheck}
+                onTerimaMasuk={terimaMasuk}
               />
             )}
             {tab === 'checklist' && (

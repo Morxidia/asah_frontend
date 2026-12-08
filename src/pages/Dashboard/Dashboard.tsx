@@ -28,8 +28,8 @@ export default function Dashboard({
   barangDigunakan,
   cek,
 }: Props) {
-  const menipis = bahan.filter(b => b.stock < b.min_stok)
-  const pesananMenunggu = pesanan.filter(p => p.status === 'Menunggu')
+  const menipis = bahan.filter(b => b.stock <= b.min_stok)
+  const pesananMenunggu = pesanan.filter(p => p.status === 'ordered' || p.status === 'draft')
   const pendingIds = new Set(pesananMenunggu.flatMap(p => p.items.map(i => i.id_barang)))
   const persen = cek.length ? Math.round((cek.filter(c => c.selesai).length / cek.length) * 100) : 0
 

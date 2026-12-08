@@ -31,11 +31,22 @@ const menu: { id: Tab; ikon: ReactNode; label: string }[] = [
   },
   {
     id: 'koki',
-    label: 'Koki',
+    label: 'Stok Harian',
     ikon: (
       <Ikon>
         <path d="M6 14a4 4 0 1 1 1.5-7.7A4.5 4.5 0 0 1 16.5 6.3 4 4 0 1 1 18 14v5H6z" />
         <path d="M6 17h12" />
+      </Ikon>
+    ),
+  },
+  {
+    id: 'pesanan',
+    label: 'Pesanan',
+    ikon: (
+      <Ikon>
+        <circle cx="9" cy="21" r="1" />
+        <circle cx="20" cy="21" r="1" />
+        <path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" />
       </Ikon>
     ),
   },

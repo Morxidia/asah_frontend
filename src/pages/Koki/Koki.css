@@ -1,11 +1,19 @@
 .koki-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
   margin: 4px 0 12px;
 }
 
-.koki-tabs button {
+.koki-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.koki-tabs button,
+.koki-subtabs button {
   min-height: 36px;
   padding: 6px 8px;
   font-size: 13px;
@@ -14,10 +22,50 @@
   border: 1px solid var(--line);
 }
 
-.koki-tabs button.act {
+.koki-tabs button.act,
+.koki-subtabs button.act {
   background: var(--pri);
   color: #fff;
   border-color: var(--pri);
+}
+
+.shop-card {
+  margin-bottom: 12px;
+}
+
+.shop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.shop-head small {
+  display: block;
+  color: var(--mut);
+  font-size: 12px;
+}
+
+.shop-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.shop-done {
+  text-decoration: line-through;
+  color: var(--mut);
 }
 
 .koki-bar {

@@ -7,6 +7,8 @@
     "dev": "vite",
     "dev:api": "node --watch server/src/index.ts",
     "start:api": "node server/src/index.ts",
+    "db:migrate": "node server/src/migrate.ts",
+    "db:seed": "node server/src/seed.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"

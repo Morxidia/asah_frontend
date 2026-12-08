@@ -123,8 +123,8 @@ export default function SupplierDetail({
             key={p.id}
             judul={`Pesanan #${p.id} · ${p.tanggal}`}
             sub={p.items.map(i => `${i.nama_barang} (${i.jumlah} ${i.satuan})`).join(', ')}
-            tag={p.status}
-            tipe={p.status === 'Selesai' ? 'ok' : 'warn'}
+            tag={p.status === 'completed' ? 'Selesai' : 'Menunggu'}
+            tipe={p.status === 'completed' ? 'ok' : 'warn'}
           />
         ))}
       </div>

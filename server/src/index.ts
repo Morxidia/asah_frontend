@@ -12,6 +12,7 @@ import { handleBarang } from './routes/barang.ts'
 import { handleChat } from './routes/chat.ts'
 import { handleChecklist } from './routes/checklist.ts'
 import { handleFlow } from './routes/flow.ts'
+import { handleKitchen } from './routes/kitchen.ts'
 import { handleToko } from './routes/toko.ts'
 
 // Memuat environment variable dari server/.env
@@ -70,6 +71,7 @@ const server = createServer(async (req, res) => {
       (await handleToko(method, segments, req, res)) ||
       (await handleBarang(method, segments, req, res)) ||
       (await handleFlow(method, segments, req, res)) ||
+      (await handleKitchen(method, segments, req, res)) ||
       (await handleChecklist(method, segments, req, res)) ||
       (await handleChat(method, segments, req, res))
 

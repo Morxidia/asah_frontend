@@ -56,15 +56,25 @@ function seedIfEmpty() {
       'INSERT INTO barang (nama, jenis, stock, min_stok, satuan) VALUES (?, ?, ?, ?, ?)'
     )
     const linkBarangToko = db.prepare(
-      'INSERT INTO barang_dan_toko (id_barang, id_toko) VALUES (?, ?)'
+      'INSERT INTO barang_dan_toko (id_barang, id_toko, harga_satuan, is_preferred) VALUES (?, ?, ?, ?)'
     )
 
     const barangSeed = [
-      ['Ayam fillet', 'Daging & unggas', 4, 10, 'kg', ['PT Daging Prima']],
-      ['Udang segar', 'Ikan & seafood', 12, 8, 'kg', ['UD Segar Laut']],
-      ['Tomat', 'Sayur & buah', 3, 6, 'kg', ['CV Tani Makmur']],
-      ['Kunyit', 'Bumbu & rempah', 9, 4, 'kg', ['Toko Bumbu Nusantara']],
-      ['Telur', 'Susu & telur', 20, 30, 'butir', ['Dairy Fresh', 'CV Tani Makmur']],
+      ['Ayam fillet', 'Daging & unggas', 4, 10, 'kg', [['PT Daging Prima', 55000, 1]]],
+      ['Udang segar', 'Ikan & seafood', 12, 8, 'kg', [['UD Segar Laut', 90000, 1]]],
+      ['Tomat', 'Sayur & buah', 3, 6, 'kg', [['CV Tani Makmur', 18000, 1]]],
+      ['Kunyit', 'Bumbu & rempah', 9, 4, 'kg', [['Toko Bumbu Nusantara', 25000, 1]]],
+      [
+        'Telur',
+        'Susu & telur',
+        20,
+        30,
+        'butir',
+        [
+          ['Dairy Fresh', 2200, 0],
+          ['CV Tani Makmur', 2100, 1],
+        ],
+      ],
     ] as const
 
     const barangIds = new Map<string, number>()
@@ -72,49 +82,53 @@ function seedIfEmpty() {
       const info = insertBarang.run(nama, jenis, stock, minStok, satuan)
       const barangId = Number(info.lastInsertRowid)
       barangIds.set(nama, barangId)
-      for (const namaToko of pemasok) {
+      for (const [namaToko, hargaSatuan, isPreferred] of pemasok) {
         const tokoId = tokoIds.get(namaToko)
-        if (tokoId) linkBarangToko.run(barangId, tokoId)
+        if (tokoId) linkBarangToko.run(barangId, tokoId, hargaSatuan, isPreferred)
       }
     }
 
     const today = new Date().toISOString().slice(0, 10)
+    const ptDaging = tokoIds.get('PT Daging Prima')!
+    const udSegar = tokoIds.get('UD Segar Laut')!
 
-    // Sample pending order (Pesanan)
+    // Sample active order (status = 'ordered')
     const order1 = db
-      .prepare('INSERT INTO pesanan (id_toko, tanggal, status, catatan) VALUES (?, ?, ?, ?)')
-      .run(tokoIds.get('PT Daging Prima')!, today, 'Menunggu', 'Restock daging harian')
-    db.prepare('INSERT INTO list_barang_pesanan (id_pesanan, id_barang, jumlah) VALUES (?, ?, ?)').run(
-      Number(order1.lastInsertRowid),
-      barangIds.get('Ayam fillet')!,
-      10
-    )
+      .prepare(
+        'INSERT INTO pesanan (id_toko, tanggal, status, estimasi_total, catatan) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(ptDaging, today, 'ordered', 550000, 'Restock daging harian')
+    db.prepare(
+      'INSERT INTO list_barang_pesanan (id_pesanan, id_barang, id_toko, jumlah, estimasi_harga_satuan, is_checked) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(Number(order1.lastInsertRowid), barangIds.get('Ayam fillet')!, ptDaging, 10, 55000, 0)
 
     // Sample completed order + Barang Masuk linked to it
     const order2 = db
-      .prepare('INSERT INTO pesanan (id_toko, tanggal, status, catatan) VALUES (?, ?, ?, ?)')
-      .run(tokoIds.get('UD Segar Laut')!, today, 'Selesai', 'Pengiriman pagi')
+      .prepare(
+        'INSERT INTO pesanan (id_toko, tanggal, status, estimasi_total, catatan) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(udSegar, today, 'completed', 720000, 'Pengiriman pagi')
     const order2Id = Number(order2.lastInsertRowid)
-    db.prepare('INSERT INTO list_barang_pesanan (id_pesanan, id_barang, jumlah) VALUES (?, ?, ?)').run(
-      order2Id,
-      barangIds.get('Udang segar')!,
-      8
-    )
+    db.prepare(
+      'INSERT INTO list_barang_pesanan (id_pesanan, id_barang, id_toko, jumlah, estimasi_harga_satuan, is_checked) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(order2Id, barangIds.get('Udang segar')!, udSegar, 8, 90000, 1)
 
     const masuk1 = db
-      .prepare('INSERT INTO barang_masuk (id_pesanan, id_toko, tanggal, catatan) VALUES (?, ?, ?, ?)')
-      .run(order2Id, tokoIds.get('UD Segar Laut')!, today, 'Diterima kondisi segar')
+      .prepare(
+        'INSERT INTO barang_masuk (id_pesanan, id_toko, tanggal, total_biaya, catatan) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(order2Id, udSegar, today, 720000, 'Diterima kondisi segar')
     db.prepare(
-      'INSERT INTO list_barang_masuk (id_barang_masuk, id_barang, jumlah) VALUES (?, ?, ?)'
-    ).run(Number(masuk1.lastInsertRowid), barangIds.get('Udang segar')!, 8)
+      'INSERT INTO list_barang_masuk (id_barang_masuk, id_barang, id_toko, jumlah, harga_dibayar) VALUES (?, ?, ?, ?, ?)'
+    ).run(Number(masuk1.lastInsertRowid), barangIds.get('Udang segar')!, udSegar, 8, 90000)
 
-    // Sample usage (Barang Digunakan)
+    // Sample daily kitchen session (status = 'open')
     const pakai1 = db
-      .prepare('INSERT INTO barang_digunakan (id_pesanan, tanggal, catatan) VALUES (?, ?, ?)')
-      .run(null, today, 'Persiapan masak makan siang')
+      .prepare('INSERT INTO barang_digunakan (tanggal, status, catatan) VALUES (?, ?, ?)')
+      .run(today, 'open', 'Rekonsiliasi dapur hari ini')
     db.prepare(
-      'INSERT INTO list_barang_digunakan (id_barang_digunakan, id_barang, jumlah) VALUES (?, ?, ?)'
-    ).run(Number(pakai1.lastInsertRowid), barangIds.get('Tomat')!, 2)
+      'INSERT INTO list_barang_digunakan (id_barang_digunakan, id_barang, carryover_kemarin, diambil_gudang, sisa_akhir_hari, jumlah) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(Number(pakai1.lastInsertRowid), barangIds.get('Tomat')!, 1, 2, 0, 0)
 
     const insertCek = db.prepare('INSERT INTO checklist_items (teks, selesai) VALUES (?, ?)')
     const cekSeed = [

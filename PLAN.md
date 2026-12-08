@@ -1,0 +1,27 @@
+# PLAN.md — Implementation Roadmap
+
+## Phase 1: Project Setup & Database Schema
+- [x] Initialize web app project structure and database connection
+- [x] Create schema migration fixing PK/FKs, data types, and `end_of_day_leftover` from `AGENTS.md`
+- [x] Create seed script with sample stores, ingredients, and initial store prices
+
+## Phase 2: Master Data (`/ingredients` & `/stores`)
+- [ ] Build Store CRUD (`/stores`)
+- [ ] Build Ingredient CRUD (`/ingredients`) with `stock` and `alert_threshold`
+- [ ] Build per-ingredient Store Price manager (`ingredients_prices` + `is_preferred` toggle)
+
+## Phase 3: Owner Ordering & Stock-In Flow (`/orders` & `/stock-in`)
+- [ ] Build Order list (`/orders`) and Order creator (`/orders/new`) with "Auto-fill Low Stock" action
+- [ ] Build Mobile Shopping Checklist (`/orders/[id]/shop`) grouped by store
+- [ ] Implement atomic `completeOrderAndStockIn()` transaction (updates `order`, creates `stock_in`, increments `ingredients.stock`, updates `ingredients_prices.unit_price`)
+- [ ] Build Stock-In history view (`/stock-in`)
+
+## Phase 4: Daily Kitchen Reconciliation (`/kitchen/today` & `/kitchen/history`)
+- [ ] Implement `openDailyKitchen()` pre-filling `carryover_from_yesterday` from prior day's leftover
+- [ ] Build intake form deducting `warehouse_taken` from `ingredients.stock`
+- [ ] Implement `closeDailyKitchen()` computing `actual_used` from `end_of_day_leftover`
+- [ ] Build `/kitchen/history` filterable log view
+
+## Phase 5: Dashboard (`/`) & Polish
+- [ ] Wire Dashboard low-stock alert list, active order card, and today's kitchen status
+- [ ] Verify all atomic transactions, negative-stock guards, and mobile responsiveness

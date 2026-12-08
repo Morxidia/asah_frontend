@@ -1,4 +1,4 @@
-export type Tab = 'dashboard' | 'koki' | 'checklist' | 'supplier'
+export type Tab = 'dashboard' | 'koki' | 'pesanan' | 'checklist' | 'supplier'
 export type Tema = 'terang' | 'gelap'
 
 export type Toko = {
@@ -39,28 +39,37 @@ export type BarangBaru = {
 
 export type FlowItemInput = {
   id_barang: number
+  id_toko?: number | null
   jumlah: number
+  estimasi_harga_satuan?: number
+  harga_dibayar?: number
 }
 
 export type FlowLineItem = {
   id_barang: number
+  id_toko?: number | null
+  nama_toko?: string | null
   nama_barang: string
   satuan: string
   jumlah: number
+  estimasi_harga_satuan?: number
+  is_checked?: boolean
+  harga_dibayar?: number
 }
 
 export type Pesanan = {
   id: number
-  id_toko: number
+  id_toko: number | null
   nama_toko: string
   tanggal: string
-  status: 'Menunggu' | 'Selesai'
+  status: 'draft' | 'ordered' | 'completed' | 'cancelled'
+  estimasi_total?: number
   catatan: string
   items: FlowLineItem[]
 }
 
 export type PesananBaru = {
-  id_toko: number
+  id_toko?: number | null
   tanggal?: string
   catatan?: string
   items: FlowItemInput[]
@@ -69,16 +78,17 @@ export type PesananBaru = {
 export type BarangMasuk = {
   id: number
   id_pesanan: number | null
-  id_toko: number
+  id_toko: number | null
   nama_toko: string
   tanggal: string
+  total_biaya?: number
   catatan: string
   items: FlowLineItem[]
 }
 
 export type BarangMasukBaru = {
   id_pesanan?: number | null
-  id_toko: number
+  id_toko: number | null
   tanggal?: string
   catatan?: string
   items: FlowItemInput[]
