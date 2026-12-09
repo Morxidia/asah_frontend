@@ -37,7 +37,7 @@ Status per 7 Desember 2026: `[x]` terbukti di checkout lokal, `[ ]` belum terbuk
 - [x] Uji ≥10 pertanyaan out-of-scope, catat rasio penolakan dan contoh salah (20 pertanyaan, 20 ditolak pada `docs/guardrail-evaluation.json`).
 - [ ] Uji jawaban RAG terhadap sumber terverifikasi mitra, bukan hanya 10 retrieval sintetis. Minta validasi `knowledge_base/`.
 - [x] Uji kegagalan Gemini: timeout, kuota, kesalahan format, dan fallback (transport mock + mode strict); uji provider nyata masih terbuka.
-- [ ] Model sentimen dua kelas bila tetap dikejar sebagai Side Quest; endpoint saat ini 503.
+- [x] Model sentimen dua kelas (TF-IDF + LogReg) aktif di `/sentiment/analyze`; split per toko, akurasi 0,95 pada ulasan sintetis. Catatan: SRS mencoret sentimen — keputusan akhir tim.
 - [ ] Local SLM dan bot Telegram hanya setelah gate MVP dan pemilik data/akses jelas.
 - [ ] Swagger publik, log/audit produksi, dan metrik latensi setelah deployment.
 

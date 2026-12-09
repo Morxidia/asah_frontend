@@ -177,7 +177,7 @@
       "post": {
         "operationId": "analyzeSentiment",
         "summary": "Analisis sentimen ulasan bahan atau menu",
-        "description": "Side Quest; dikerjakan setelah alur MVP aman.",
+        "description": "Model dua kelas (TF-IDF + Logistic Regression) dari ulasan sintetis. 503 bila artefak belum ada.",
         "tags": [
           "Sentiment"
         ],
@@ -216,7 +216,8 @@
             "$ref": "#/components/responses/ValidationError"
           },
           "503": {
-            "$ref": "#/components/responses/Unavailable"
+            "$ref": "#/components/responses/Unavailable",
+            "description": "Artefak model sentimen belum tersedia"
           },
           "504": {
             "$ref": "#/components/responses/Timeout"

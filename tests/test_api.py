@@ -100,10 +100,13 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(urgent.json()["intent"], "urgent_stockout")
         self.assertEqual(supplier.json()["intent"], "supplier_inquiry")
 
-    def test_sentiment_unavailable_without_fake_results(self):
+    def test_sentiment_returns_a_trained_two_class_label(self):
         response = self.client.post("/api/v1/sentiment/analyze", json={"message": "Kapulaga bagus"}, headers=TOKEN)
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()["error"]["code"], "SERVICE_UNAVAILABLE")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertIn(body["label"], {"positive", "negative"})
+        self.assertGreaterEqual(body["confidence"], 0.0)
+        self.assertLessEqual(body["confidence"], 1.0)
 
     def test_chat_routes_draft_and_grounded_recipe(self):
         with patch.dict(os.environ, {"AE_USE_SYNTHETIC_DEMO": "1"}):

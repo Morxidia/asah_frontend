@@ -51,7 +51,7 @@ from ai_service.models import (
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
-app = FastAPI(title="Sultaf Gen AI Service", version="0.11.0")
+app = FastAPI(title="Sultaf Gen AI Service", version="0.12.0")
 STARTED_AT = datetime.now(timezone.utc).isoformat(timespec="seconds")
 logger = logging.getLogger(__name__)
 service_token = APIKeyHeader(name="X-Service-Token", auto_error=False)
@@ -371,5 +371,13 @@ async def demo_action_execute(request: Request, body: ActionExecuteRequest) -> A
     responses=common_errors,
     dependencies=[Depends(require_service_token), Depends(rate_limit)],
 )
-def analyze_sentiment(_request: TextRequest) -> None:
-    raise HTTPException(status_code=503, detail={"code": "SERVICE_UNAVAILABLE", "message": "Model sentimen belum dilatih; endpoint belum tersedia."})
+async def analyze_sentiment(request: TextRequest) -> SentimentResponse:
+    from ai_service import sentiment
+
+    try:
+        return SentimentResponse(**sentiment.analyze(request.message))
+    except sentiment.SentimentUnavailable as error:
+        raise HTTPException(status_code=503, detail={
+            "code": "SERVICE_UNAVAILABLE",
+            "message": "Model sentimen belum tersedia.",
+        }) from error

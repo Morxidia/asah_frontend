@@ -36,6 +36,32 @@ class ProviderSelectionTests(unittest.TestCase):
             self.assertEqual(llm.provider(), "none")
 
 
+class BudgetTests(unittest.TestCase):
+    def test_budget_defaults_and_override(self):
+        from ai_service.limits import llm_budget
+
+        with patch.dict(os.environ, {"GENAI_LLM_BUDGET_SECONDS": ""}):
+            self.assertEqual(llm_budget(), 14.0)
+        with patch.dict(os.environ, {"GENAI_LLM_BUDGET_SECONDS": "9"}):
+            self.assertEqual(llm_budget(), 9.0)
+
+    def test_slow_provider_stops_within_budget(self):
+        import time
+
+        def slow(_request: httpx.Request) -> httpx.Response:
+            time.sleep(0.5)
+            return httpx.Response(503, json={"error": "busy"})
+
+        start = time.monotonic()
+        with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "secret", "GEMINI_API_KEY": "",
+                                     "GENAI_LLM_BUDGET_SECONDS": "0.4"}):
+            text, name = asyncio.run(llm.generate("s", "u", transport=httpx.MockTransport(slow)))
+        elapsed = time.monotonic() - start
+        self.assertIsNone(text)
+        self.assertEqual(name, "deepseek")
+        self.assertLess(elapsed, 2.0, "budget NFR-05 tidak menahan retry")
+
+
 class DeepSeekCallTests(unittest.TestCase):
     def test_deepseek_request_shape_and_parse(self):
         seen = {}

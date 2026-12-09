@@ -17,6 +17,7 @@ Mulai dari [status saat ini](PROJECT_STATUS.md), lalu pakai dokumen sesuai kebut
 | [mcp.md](mcp.md) | Menjalankan layanan AE sebagai MCP server dan menyambungkannya ke klien |
 | [deploy.md](deploy.md) | Deploy AE ke VPS 1 GB (venv + systemd + Nginx/TLS) |
 | [pr-summary.md](pr-summary.md) | Ringkasan PR untuk tim FS/DS: kontrak, integrasi, risiko |
+| [RUBRIK.md](RUBRIK.md) | Peta bukti per butir rubrik Gen AI, batas klaim, dan gap |
 | [sprint2-intent-report.md](sprint2-intent-report.md) | Evaluasi model intent sintetis |
 
 Instruksi coding agent ada di [`../AGENTS.md`](../AGENTS.md). Tiga dokumen pendukung RAG sementara ada di [`../knowledge_base/`](../knowledge_base/README.md) dan berstatus draft.

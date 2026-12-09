@@ -2,11 +2,13 @@
 
 Repositori tim A26-CS130 untuk aplikasi pengadaan bahan baku Sultaf Restaurant.
 Peta status, roadmap, checklist, tech stack, kontrak API, dan kebutuhan data ada
-di [docs/README.md](docs/README.md).
+di [docs/README.md](docs/README.md). **Untuk asesor:** peta bukti per butir rubrik
+Gen AI ada di [docs/RUBRIK.md](docs/RUBRIK.md).
 Dokumen ini memusatkan rancangan integrasi Gen AI yang menjadi tanggung jawab
-Oktavian. Branch ini sudah memiliki **prototipe FastAPI dengan integrasi Gemini
-opsional**. Model intent sintetis sudah dilatih; sentimen belum. Frontend, backend Express,
-data Sultaf, dan deployment belum ada.
+Oktavian. Branch ini sudah memiliki **prototipe FastAPI** dengan lapisan provider
+LLM (DeepSeek → Gemini → aturan lokal). Model intent dan model sentimen dua kelas
+sudah dilatih dengan data sintetis; frontend, backend Express, database, dan
+eksekusi deployment belum ada di branch ini.
 
 ## Masalah dan peran AI
 
@@ -54,7 +56,7 @@ mendesak; endpoint sentimen masih mengembalikan `503`.
 | `POST /api/v1/supplier/assess` | Skor aspek supplier berbobot + narasi bersumber angka lokal | Prototipe lokal |
 | `POST /api/v1/supplier/recommend` | Rekomendasi cepat supplier: harga + skor aspek | Prototipe lokal |
 | `POST /api/v1/actions/execute` | Menjalankan quick action setelah konfirmasi pengguna | Semi-agentic, Telegram mock |
-| `POST /api/v1/sentiment/analyze` | Mengklasifikasikan ulasan positif atau negatif | Side Quest, setelah MVP |
+| `POST /api/v1/sentiment/analyze` | Klasifikasi ulasan positif/negatif (TF-IDF + LogReg, data sintetis) | Aktif lokal |
 
 Express harus mengirim snapshot data dengan `id_bahan` dari `bahan_baku` dan
 `id_toko` dari `toko`. Formula resep dari tim Data Science perlu memakai satuan

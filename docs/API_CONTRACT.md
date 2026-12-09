@@ -28,7 +28,7 @@ Status **usulan untuk disepakati Oktavian dan tim FS**, diperbarui 7 Desember 20
 | `POST /api/v1/supplier/recommend` | `id_bahan`, `limit` | `options[]` berisi harga, `composite`, `skor_akhir`, `alasan` | Rekomendasi cepat lokal |
 | `POST /api/v1/stock/forecast` | `id_bahan?`, `limit`, `horizon_hari` | `items[]` proyeksi, `hari_habis`, `rekomendasi_beli`; `model_terpilih`, `metrik` | Pipeline forecasting AE (histori sintetis) |
 | `POST /api/v1/actions/execute` | `action_id`, `confirmed` | Status `sent`/`mocked`/`failed`/`completed`, `preview`, `data` opsional | Aksi hanya jalan setelah konfirmasi |
-| `POST /api/v1/sentiment/analyze` | `message` | Belum ada hasil model | Selalu `503` sampai model dilatih |
+| `POST /api/v1/sentiment/analyze` | `message` | `label` (`positive`/`negative`), `confidence` | Aktif lokal; TF-IDF+LogReg dari ulasan sintetis; `503` bila artefak hilang |
 
 ## Bentuk snapshot procurement
 

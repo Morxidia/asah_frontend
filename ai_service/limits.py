@@ -36,6 +36,14 @@ def upstream_retries() -> int:
         return 2
 
 
+def llm_budget() -> float:
+    """Total time budget for one LLM request, including retries (NFR-05: <=15s)."""
+    try:
+        return max(2.0, float(os.getenv("GENAI_LLM_BUDGET_SECONDS", "14")))
+    except ValueError:
+        return 14.0
+
+
 def upstream_strict() -> bool:
     """When set, an upstream timeout/quota error is returned as 504/429 instead of a silent fallback."""
     return os.getenv("GENAI_UPSTREAM_STRICT") == "1"

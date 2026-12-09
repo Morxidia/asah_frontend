@@ -9,10 +9,11 @@ import asyncio
 import json
 import os
 import sys
+import time
 
 import httpx
 
-from ai_service.limits import upstream_timeout
+from ai_service.limits import llm_budget, upstream_timeout
 
 
 def _debug(message: str) -> None:
@@ -95,10 +96,22 @@ async def generate(system: str, user: str, *, json_mode: bool = False, max_token
         headers = {"x-goog-api-key": os.getenv("GEMINI_API_KEY", ""), "Content-Type": "application/json"}
         payload = _gemini_payload(system, user, json_mode, max_tokens)
 
+    deadline = time.monotonic() + llm_budget()
     for attempt in range(3):
+        remaining = deadline - time.monotonic()
+        if remaining <= 1.0:
+            _debug(f"{name} budget exhausted after {attempt} attempt(s)")
+            return None, name
         try:
-            async with httpx.AsyncClient(timeout=upstream_timeout(), transport=transport) as client:
+            async with httpx.AsyncClient(timeout=min(upstream_timeout(), remaining),
+                                         transport=transport) as client:
                 response = await client.post(url, headers=headers, json=payload)
+        except httpx.TimeoutException:
+            _debug(f"{name} timeout (attempt {attempt + 1})")
+            if deadline - time.monotonic() <= 1.0:
+                return None, name
+            await asyncio.sleep(min(0.8 * (attempt + 1), max(0.0, deadline - time.monotonic() - 1.0)))
+            continue
         except httpx.HTTPError as error:
             _debug(f"{name} http error: {type(error).__name__}")
             return None, name
@@ -109,8 +122,11 @@ async def generate(system: str, user: str, *, json_mode: bool = False, max_token
                 return None, name
             return text.strip(), name
         if (response.status_code == 429 or response.status_code >= 500) and attempt < 2:
+            pause = min(0.8 * (attempt + 1), max(0.0, deadline - time.monotonic() - 1.0))
+            if pause <= 0:
+                return None, name
             _debug(f"{name} {response.status_code}, retry {attempt + 1}/2")
-            await asyncio.sleep(0.8 * (attempt + 1))
+            await asyncio.sleep(pause)
             continue
         _debug(f"{name} status {response.status_code}")
         return None, name
