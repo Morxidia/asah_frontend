@@ -1,3 +1,5 @@
+import PenerimaanBarang from './pages/Penerimaan/PenerimaanBarang'
+import { bolehBukaTab, TAB_AWAL } from './auth/role'
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import './App.css'
 import BottomNav from './components/BottomNav/BottomNav'
@@ -30,6 +32,7 @@ const judul: Record<Tab, string> = {
   koki: 'Stok Harian',
   pesanan: 'Pesanan & Belanja',
   checklist: 'Checklist',
+  penerimaan: 'Penerimaan Barang',
   supplier: 'Master Bahan & Toko',
 }
 
@@ -43,20 +46,39 @@ const bacaTema = (): Tema => {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'gelap' : 'terang'
 }
 
-const fetchAllData = () =>
-  Promise.all([
+const fetchAllData = (role: AuthUser['role']) => {
+  const bolehLihatBarangMasuk =
+    role === 'LOGISTIK' || role === 'MANAJEMEN'
+
+  const bolehLihatStokHarian =
+    role === 'KOKI' || role === 'MANAJEMEN'
+
+  const bolehLihatChecklist =
+    role === 'LOGISTIK' || role === 'MANAJEMEN'
+
+  return Promise.all([
     api.listToko(),
     api.listBarang(),
     api.listPesanan(),
-    api.listBarangMasuk(),
-    api.listBarangDigunakan(),
-    api.listChecklist(),
+
+    bolehLihatBarangMasuk
+      ? api.listBarangMasuk()
+      : Promise.resolve<BarangMasuk[]>([]),
+
+    bolehLihatStokHarian
+      ? api.listBarangDigunakan()
+      : Promise.resolve<BarangDigunakan[]>([]),
+
+    bolehLihatChecklist
+      ? api.listChecklist()
+      : Promise.resolve<CekItem[]>([]),
   ])
+}
 
 type Props = { user: AuthUser; onKeluar: () => void }
 
 export default function App({ user, onKeluar }: Props) {
-  const [tab, setTab] = useState<Tab>('dashboard')
+  const [tab, setTab] = useState<Tab>(TAB_AWAL[user.role])
   const [cek, setCek] = useState<CekItem[]>([])
   const [suppliers, setSuppliers] = useState<SupplierTipe[]>([])
   const [bahan, setBahan] = useState<Barang[]>([])
@@ -66,6 +88,12 @@ export default function App({ user, onKeluar }: Props) {
   const [loading, setLoading] = useState(true)
   const [apiError, setApiError] = useState('')
   const [tema, setTema] = useState<Tema>(bacaTema)
+
+  const pilihTab = (next: Tab) => {
+    if (bolehBukaTab(user.role, next)) {
+      setTab(next)
+    }
+  }
 
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-tema', tema)
@@ -78,7 +106,7 @@ export default function App({ user, onKeluar }: Props) {
 
   const muatSemua = useCallback(async () => {
     try {
-      const [t, b, p, m, d, c] = await fetchAllData()
+      const [t, b, p, m, d, c] = await fetchAllData(user.role)
       setApiError('')
       setSuppliers(t)
       setBahan(b)
@@ -95,11 +123,11 @@ export default function App({ user, onKeluar }: Props) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [user.role])
 
   useEffect(() => {
     let active = true
-    fetchAllData()
+    fetchAllData(user.role)
       .then(([t, b, p, m, d, c]) => {
         if (!active) return
         setApiError('')
@@ -124,7 +152,7 @@ export default function App({ user, onKeluar }: Props) {
     return () => {
       active = false
     }
-  }, [])
+  }, [user.role])
 
   const toggleCek = async (id: number) => {
     const updated = await api.toggleChecklist(id)
@@ -222,7 +250,7 @@ export default function App({ user, onKeluar }: Props) {
           <div className="card" style={{ color: 'var(--mut)' }}>Memuat data dari database…</div>
         ) : (
           <>
-            {tab === 'dashboard' && (
+            {tab === 'dashboard' && user.role === 'MANAJEMEN' && (
               <Dashboard
                 supplier={suppliers}
                 bahan={bahan}
@@ -232,21 +260,25 @@ export default function App({ user, onKeluar }: Props) {
                 cek={cek}
               />
             )}
-            {tab === 'koki' && (
-              <Koki
-                bahan={bahan}
-                suppliers={suppliers}
-                pesanan={pesanan}
-                barangMasuk={barangMasuk}
-                barangDigunakan={barangDigunakan}
-                onTambahBarang={tambahBarang}
-                onBuatPesanan={buatPesanan}
-                onTerimaMasuk={terimaMasuk}
-                onCatatDipakai={catatDipakai}
-              />
-            )}
+            {tab === 'koki' &&
+              (user.role === 'KOKI' || user.role === 'MANAJEMEN') && (
+                <Koki
+                  role={user.role}
+                  bahan={bahan}
+                  suppliers={suppliers}
+                  pesanan={pesanan}
+                  barangMasuk={barangMasuk}
+                  barangDigunakan={barangDigunakan}
+                  onTambahBarang={tambahBarang}
+                  onBuatPesanan={buatPesanan}
+                  onTerimaMasuk={terimaMasuk}
+                  onCatatDipakai={catatDipakai}
+                />
+              )}
+
             {tab === 'pesanan' && (
               <PesananPage
+                role={user.role}
                 bahan={bahan}
                 suppliers={suppliers}
                 pesanan={pesanan}
@@ -256,11 +288,23 @@ export default function App({ user, onKeluar }: Props) {
                 onTerimaMasuk={terimaMasuk}
               />
             )}
-            {tab === 'checklist' && (
-              <Checklist cek={cek} onToggle={toggleCek} onTambah={tambahCek} />
+
+            {tab === 'penerimaan' &&
+              (user.role === 'LOGISTIK' || user.role === 'MANAJEMEN') && (
+                <PenerimaanBarang
+                  bahan={bahan}
+                  suppliers={suppliers}
+                  barangMasuk={barangMasuk}
+                  onTerimaMasuk={terimaMasuk}
+                />
+              )}
+
+            {tab === 'checklist' && (user.role === 'LOGISTIK' || user.role === 'MANAJEMEN') && (
+              <Checklist role={user.role} cek={cek} onToggle={toggleCek} onTambah={tambahCek} />
             )}
             {tab === 'supplier' && (
               <Supplier
+                role={user.role}
                 suppliers={suppliers}
                 bahan={bahan}
                 pesanan={pesanan}
@@ -276,8 +320,15 @@ export default function App({ user, onKeluar }: Props) {
         )}
       </main>
 
-      <BottomNav aktif={tab} onPilih={setTab} />
-      <ChatBot />
+      <BottomNav
+        aktif={tab}
+        role={user.role}
+        onPilih={pilihTab}
+      />
+
+      {(user.role === 'KOKI' || user.role === 'MANAJEMEN') && (
+        <ChatBot />
+      )}
     </div>
   )
 }

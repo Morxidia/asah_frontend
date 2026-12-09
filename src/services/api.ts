@@ -19,7 +19,7 @@ export type AuthUser = {
   id: number
   nama: string
   username: string
-  role: 'STAFF' | 'BOSS'
+  role: 'KOKI' | 'LOGISTIK' | 'MANAJEMEN'
 }
 
 type LoginResponse = {

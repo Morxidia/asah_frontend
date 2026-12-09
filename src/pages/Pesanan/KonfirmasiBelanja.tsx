@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { BarangMasukBaru, Pesanan, Supplier } from '../../types'
+
+import type { Role } from '../../auth/role'
+
+import type {
+  BarangMasukBaru,
+  Pesanan,
+  Supplier,
+} from '../../types'
 
 type ActualLine = {
   id_barang: number
@@ -14,6 +21,7 @@ type ActualLine = {
 }
 
 type Props = {
+  role: Role
   order: Pesanan
   suppliers: Supplier[]
   busy: boolean
@@ -23,6 +31,7 @@ type Props = {
 }
 
 export default function KonfirmasiBelanja({
+  role,
   order,
   suppliers,
   busy,
@@ -30,6 +39,10 @@ export default function KonfirmasiBelanja({
   onToggleCheck,
   onConfirm,
 }: Props) {
+  const bolehChecklist = role === 'LOGISTIK'
+  const bolehTerima =
+    role === 'LOGISTIK' || role === 'MANAJEMEN'
+
   const [lines, setLines] = useState<ActualLine[]>(() =>
     order.items.map(it => ({
       id_barang: it.id_barang,
@@ -42,32 +55,62 @@ export default function KonfirmasiBelanja({
       is_checked: Boolean(it.is_checked),
     }))
   )
-  const [catatan, setCatatan] = useState(order.catatan || `Konfirmasi Pesanan #${order.id}`)
+
+  const [catatan, setCatatan] = useState(
+    order.catatan || `Konfirmasi Pesanan #${order.id}`
+  )
+
   const [error, setError] = useState('')
 
   const updateLine = (idBarang: number, patch: Partial<ActualLine>) => {
-    setLines(prev => prev.map(l => (l.id_barang === idBarang ? { ...l, ...patch } : l)))
+    setLines(prev =>
+      prev.map(l => (l.id_barang === idBarang ? { ...l, ...patch } : l))
+    )
   }
 
   const handleToggle = async (idBarang: number) => {
+    if (!bolehChecklist || busy) return
+
     setError('')
+
     try {
       await onToggleCheck(order.id, idBarang)
-      updateLine(idBarang, { is_checked: !lines.find(l => l.id_barang === idBarang)?.is_checked })
+
+      updateLine(idBarang, {
+        is_checked: !lines.find(l => l.id_barang === idBarang)?.is_checked,
+      })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengubah checklist.')
+      setError(
+        err instanceof Error ? err.message : 'Gagal mengubah checklist.'
+      )
     }
   }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+
+    if (!bolehTerima) {
+      setError('Anda tidak memiliki izin mencatat penerimaan barang.')
+      return
+    }
+
+    if (lines.length === 0) {
+      setError('Pesanan tidak memiliki barang untuk diterima.')
+      return
+    }
+
     if (lines.some(l => Number.isNaN(l.jumlah) || l.jumlah <= 0)) {
-      return setError('Jumlah aktual setiap barang harus lebih dari 0.')
+      setError('Jumlah aktual setiap barang harus lebih dari 0.')
+      return
     }
+
     if (lines.some(l => Number.isNaN(l.harga_dibayar) || l.harga_dibayar < 0)) {
-      return setError('Harga aktual tidak boleh negatif.')
+      setError('Harga aktual tidak boleh negatif.')
+      return
     }
+
     setError('')
+
     try {
       await onConfirm({
         id_pesanan: order.id,
@@ -82,26 +125,49 @@ export default function KonfirmasiBelanja({
         })),
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan konfirmasi belanja.')
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan konfirmasi belanja.'
+      )
     }
   }
 
-  const totalAktual = lines.reduce((sum, l) => sum + l.jumlah * l.harga_dibayar, 0)
+  const totalAktual = lines.reduce(
+    (sum, l) => sum + l.jumlah * l.harga_dibayar,
+    0
+  )
 
   return (
     <form onSubmit={handleSubmit}>
-      <button type="button" className="ghost" style={{ marginBottom: 10 }} onClick={onBack}>
+      <button
+        type="button"
+        className="ghost"
+        style={{ marginBottom: 10 }}
+        onClick={onBack}
+      >
         ← Kembali ke Daftar Pesanan
       </button>
 
       <div className="card" style={{ marginBottom: 12 }}>
         <b>Konfirmasi Belanja · Pesanan #{order.id}</b>
+
         <div style={{ color: 'var(--mut)', fontSize: 13, marginTop: 2 }}>
           {order.tanggal} · {order.nama_toko}
         </div>
       </div>
 
-      {error && <div className="flow-error" style={{ marginBottom: 10 }}>{error}</div>}
+      {error && (
+        <div className="flow-error" style={{ marginBottom: 10 }}>
+          {error}
+        </div>
+      )}
+
+      {!bolehChecklist && (
+        <p className="koki-hint">
+          Checklist operasional hanya dapat diubah oleh LOGISTIK.
+        </p>
+      )}
 
       <div className="card" style={{ marginBottom: 12 }}>
         {lines.map(l => (
@@ -110,9 +176,10 @@ export default function KonfirmasiBelanja({
               <input
                 type="checkbox"
                 checked={l.is_checked}
-                disabled={busy}
+                disabled={busy || !bolehChecklist}
                 onChange={() => void handleToggle(l.id_barang)}
               />
+
               <span className={l.is_checked ? 'shop-done' : ''}>
                 {l.nama_barang} ({l.satuan}) · {l.nama_toko}
               </span>
@@ -127,9 +194,15 @@ export default function KonfirmasiBelanja({
                   min="0.01"
                   step="any"
                   value={l.jumlah}
-                  onChange={e => updateLine(l.id_barang, { jumlah: Number(e.target.value) })}
+                  disabled={busy}
+                  onChange={e =>
+                    updateLine(l.id_barang, {
+                      jumlah: Number(e.target.value),
+                    })
+                  }
                 />
               </label>
+
               <label>
                 Harga satuan dibayar
                 <input
@@ -138,7 +211,12 @@ export default function KonfirmasiBelanja({
                   min="0"
                   step="any"
                   value={l.harga_dibayar}
-                  onChange={e => updateLine(l.id_barang, { harga_dibayar: Number(e.target.value) })}
+                  disabled={busy}
+                  onChange={e =>
+                    updateLine(l.id_barang, {
+                      harga_dibayar: Number(e.target.value),
+                    })
+                  }
                 />
               </label>
             </div>
@@ -149,12 +227,22 @@ export default function KonfirmasiBelanja({
       <div className="card flow-form">
         <label className="flow-field">
           Catatan penerimaan
-          <input value={catatan} onChange={e => setCatatan(e.target.value)} />
+          <input
+            value={catatan}
+            onChange={e => setCatatan(e.target.value)}
+            disabled={busy}
+          />
         </label>
+
         <div style={{ fontSize: 14 }}>
-          Total biaya aktual: <b>Rp {totalAktual.toLocaleString('id-ID')}</b>
+          Total biaya aktual:{' '}
+          <b>Rp {totalAktual.toLocaleString('id-ID')}</b>
         </div>
-        <button type="submit" disabled={busy}>
+
+        <button
+          type="submit"
+          disabled={busy || !bolehTerima || lines.length === 0}
+        >
           {busy ? 'Menyimpan ke Stok…' : 'Konfirmasi & Masuk Stok Gudang'}
         </button>
       </div>

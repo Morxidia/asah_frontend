@@ -24,6 +24,7 @@ model BahanBaku {
   RestockItem   RestockItem[]
   SisaStok      SisaStok[]
   StockMovement StockMovement[]
+  PesananItems  PesananItem[]
 }
 
 model BahanToko {
@@ -34,6 +35,13 @@ model BahanToko {
   Toko      Toko      @relation(fields: [tokoId], references: [id])
 
   @@unique([bahanId, tokoId])
+}
+
+model ChecklistItem {
+  id        Int      @id @default(autoincrement())
+  teks      String   @unique
+  selesai   Boolean  @default(false)
+  createdAt DateTime @default(now())
 }
 
 model NotifikasiLog {
@@ -94,12 +102,16 @@ model PesananBelanja {
 }
 
 model PesananItem {
-  id             Int            @id @default(autoincrement())
-  pesananId      Int
-  bahanId        Int
-  tokoId         Int
-  jumlah         Decimal        @db.Decimal(12, 3)
+  id        Int     @id @default(autoincrement())
+  pesananId Int
+  bahanId   Int
+  tokoId    Int
+  jumlah    Decimal @db.Decimal(12, 3)
+  isChecked Boolean @default(false)
+
   PesananBelanja PesananBelanja @relation(fields: [pesananId], references: [id])
+  BahanBaku      BahanBaku      @relation(fields: [bahanId], references: [id])
+  Toko           Toko           @relation(fields: [tokoId], references: [id])
 }
 
 model Restock {
@@ -165,24 +177,23 @@ model StockMovement {
 }
 
 model Toko {
-  id        Int         @id @default(autoincrement())
-  nama      String
-  alamat    String?
-  linkToko  String?
-  BahanToko BahanToko[]
-  Restock   Restock[]
+  id           Int           @id @default(autoincrement())
+  nama         String
+  alamat       String?
+  linkToko     String?
+  BahanToko    BahanToko[]
+  Restock      Restock[]
+  PesananItems PesananItem[]
 }
 
-
 model User {
-  id             Int              @id @default(autoincrement())
+  id             Int       @id @default(autoincrement())
   nama           String
-  username       String?          @unique
-  pinHash        String
-  passwordHash   String?
-  role           Role             @default(STAFF)
-  aktif          Boolean          @default(true)
-  gagalN         Int              @default(0)
+  username       String    @unique
+  passwordHash   String
+  role           Role
+  aktif          Boolean   @default(true)
+  gagalN         Int       @default(0)
   terkunciSampai DateTime?
 
   Opname         Opname[]
@@ -192,7 +203,6 @@ model User {
   SisaStok       SisaStok[]
   StockMovement  StockMovement[]
 }
-
 
 enum Kategori {
   PENTING
@@ -218,8 +228,9 @@ enum PengambilanStatus {
 }
 
 enum Role {
-  STAFF
-  BOSS
+  KOKI
+  LOGISTIK
+  MANAJEMEN
 }
 
 enum SisaStatus {

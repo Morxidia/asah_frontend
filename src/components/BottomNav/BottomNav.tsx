@@ -1,3 +1,4 @@
+import { MENU_ROLE, type Role } from '../../auth/role'
 import type { ReactNode } from 'react'
 import type { Tab } from '../../types'
 import './BottomNav.css'
@@ -50,6 +51,17 @@ const menu: { id: Tab; ikon: ReactNode; label: string }[] = [
       </Ikon>
     ),
   },
+{
+  id: 'penerimaan',
+  label: 'Penerimaan',
+  ikon: (
+    <Ikon>
+      <path d="M3 7l9-4 9 4v10l-9 4-9-4V7z" />
+      <path d="m3 7 9 5 9-5" />
+      <path d="M12 12v9" />
+    </Ikon>
+  ),
+},
   {
     id: 'checklist',
     label: 'Checklist',
@@ -71,12 +83,17 @@ const menu: { id: Tab; ikon: ReactNode; label: string }[] = [
   },
 ]
 
-type Props = { aktif: Tab; onPilih: (t: Tab) => void }
+type Props = {
+  aktif: Tab
+  role: Role
+  onPilih: (t: Tab) => void
+}
 
-export default function BottomNav({ aktif, onPilih }: Props) {
+export default function BottomNav({ aktif, role, onPilih }: Props) {
+  const menuTerlihat = menu.filter(m => MENU_ROLE[role].includes(m.id))
   return (
     <nav className="bottomnav">
-      {menu.map(m => (
+      {menuTerlihat.map(m => (
         <button
           key={m.id}
           className={aktif === m.id ? 'act' : ''}

@@ -4,9 +4,6 @@ import { HttpError, parsePositiveInt, readJson, requireNumber, sendJson } from '
 
 type FlowInput = { id_barang: number; id_toko: number | null; jumlah: number; harga: number }
 
-// shortcut: in-memory checkmarks because PesananItem has no is_checked column in schema.prisma
-const checkedItems = new Set<string>()
-const checkKey = (idPesanan: number, idBarang: number) => `${idPesanan}:${idBarang}`
 
 function parseItems(raw: unknown): FlowInput[] {
   if (!Array.isArray(raw) || raw.length === 0) {
@@ -69,7 +66,7 @@ export async function listPesanan() {
           satuan: b?.satuan ?? 'pcs',
           jumlah: Number(i.jumlah),
           estimasi_harga_satuan: 0,
-          is_checked: checkedItems.has(checkKey(o.id, i.bahanId)),
+          is_checked: i.isChecked,
         }
       }),
     }
@@ -175,13 +172,47 @@ export async function handleFlow(
     return true
   }
 
-  if (resource === 'pesanan' && sub === 'items' && action === 'check' && method === 'PATCH' && segments.length === 5) {
-    const key = checkKey(parsePositiveInt(idStr, 'ID pesanan'), parsePositiveInt(barangIdStr, 'ID barang'))
-    const next = !checkedItems.has(key)
-    if (next) checkedItems.add(key); else checkedItems.delete(key)
-    sendJson(res, 200, { is_checked: next })
-    return true
+  if (
+  resource === 'pesanan' &&
+  sub === 'items' &&
+  action === 'check' &&
+  method === 'PATCH' &&
+  segments.length === 5
+) {
+  const idPesanan = parsePositiveInt(idStr, 'ID pesanan')
+  const idBarang = parsePositiveInt(barangIdStr, 'ID barang')
+
+  const item = await prisma.pesananItem.findFirst({
+    where: {
+      pesananId: idPesanan,
+      bahanId: idBarang,
+    },
+    select: {
+      id: true,
+      isChecked: true,
+    },
+  })
+
+  if (!item) {
+    throw new HttpError(404, 'Item pesanan tidak ditemukan')
   }
+
+  const updated = await prisma.pesananItem.update({
+    where: { id: item.id },
+    data: {
+      isChecked: !item.isChecked,
+    },
+    select: {
+      isChecked: true,
+    },
+  })
+
+  sendJson(res, 200, {
+    is_checked: updated.isChecked,
+  })
+
+  return true
+}
 
   if (resource === 'barang-masuk' && segments.length === 1) {
     if (method === 'GET') { sendJson(res, 200, await listBarangMasuk()); return true }

@@ -1,8 +1,12 @@
 import { useState } from 'react'
+
 import ListRow from '../../components/ListRow/ListRow'
 import BahanForm from '../../components/BahanForm/BahanForm'
 import SupplierForm from '../../components/SupplierForm/SupplierForm'
 import SupplierDetail from '../../components/SupplierDetail/SupplierDetail'
+
+import type { Role } from '../../auth/role'
+
 import type {
   Barang,
   BarangBaru,
@@ -11,12 +15,14 @@ import type {
   Supplier as SupplierTipe,
   SupplierBaru,
 } from '../../types'
+
 import '../Koki/Koki.css'
 import './Supplier.css'
 
 type SubTab = 'bahan' | 'toko'
 
 type Props = {
+  role: Role
   suppliers: SupplierTipe[]
   bahan: Barang[]
   pesanan: Pesanan[]
@@ -28,7 +34,10 @@ type Props = {
   onUnlinkBarang: (idToko: number, idBarang: number) => Promise<void>
 }
 
+type FormTokoState = 'tambah' | SupplierTipe | null
+
 export default function Supplier({
+  role,
   suppliers,
   bahan,
   pesanan,
@@ -39,15 +48,17 @@ export default function Supplier({
   onLinkBarang,
   onUnlinkBarang,
 }: Props) {
+  const bolehKelola = role === 'MANAJEMEN'
+
   const [sub, setSub] = useState<SubTab>('bahan')
   const [q, setQ] = useState('')
-  const [formToko, setFormToko] = useState<'tambah' | SupplierTipe | null>(null)
+  const [formToko, setFormToko] = useState<FormTokoState>(null)
   const [formBahan, setFormBahan] = useState(false)
   const [terpilihId, setTerpilihId] = useState<number | null>(null)
 
   const terpilih = suppliers.find(s => s.id === terpilihId)
 
-  if (formBahan) {
+  if (formBahan && bolehKelola) {
     return (
       <BahanForm
         suppliers={suppliers}
@@ -61,15 +72,20 @@ export default function Supplier({
     )
   }
 
-  if (formToko) {
+  if (formToko && bolehKelola) {
     const sedangEdit = formToko !== 'tambah'
+
     return (
       <SupplierForm
         awal={sedangEdit ? formToko : undefined}
         onBatal={() => setFormToko(null)}
         onSimpan={async s => {
-          if (sedangEdit) await onUbah(formToko.id, s)
-          else await onTambah(s)
+          if (sedangEdit) {
+            await onUbah(formToko.id, s)
+          } else {
+            await onTambah(s)
+          }
+
           setFormToko(null)
         }}
       />
@@ -79,6 +95,7 @@ export default function Supplier({
   if (terpilih) {
     return (
       <SupplierDetail
+        role={role}
         supplier={terpilih}
         bahan={bahan}
         pesanan={pesanan}
@@ -86,26 +103,43 @@ export default function Supplier({
         onLinkBarang={onLinkBarang}
         onUnlinkBarang={onUnlinkBarang}
         onKembali={() => setTerpilihId(null)}
-        onEdit={() => setFormToko(terpilih)}
+        onEdit={() => {
+          if (bolehKelola) setFormToko(terpilih)
+        }}
       />
     )
   }
 
   const ql = q.toLowerCase()
+
   const hasilToko = suppliers.filter(s =>
-    `${s.nama} ${s.alamat ?? ''} ${s.kategori ?? ''}`.toLowerCase().includes(ql)
+    `${s.nama} ${s.alamat ?? ''} ${s.kategori ?? ''}`
+      .toLowerCase()
+      .includes(ql)
   )
+
   const hasilBahan = bahan.filter(b =>
     `${b.nama} ${b.jenis}`.toLowerCase().includes(ql)
   )
 
   return (
     <>
-      <div className="koki-tabs" role="tablist" aria-label="Master bahan dan toko">
-        <button className={sub === 'bahan' ? 'act' : ''} onClick={() => setSub('bahan')}>
+      <div
+        className="koki-tabs"
+        role="tablist"
+        aria-label="Master bahan dan toko"
+      >
+        <button
+          className={sub === 'bahan' ? 'act' : ''}
+          onClick={() => setSub('bahan')}
+        >
           Bahan ({bahan.length})
         </button>
-        <button className={sub === 'toko' ? 'act' : ''} onClick={() => setSub('toko')}>
+
+        <button
+          className={sub === 'toko' ? 'act' : ''}
+          onClick={() => setSub('toko')}
+        >
           Toko ({suppliers.length})
         </button>
       </div>
@@ -114,18 +148,40 @@ export default function Supplier({
         <input
           className="sup-cari"
           type="search"
-          placeholder={sub === 'bahan' ? 'Cari bahan atau jenis…' : 'Cari toko atau alamat…'}
+          placeholder={
+            sub === 'bahan'
+              ? 'Cari bahan atau jenis…'
+              : 'Cari toko atau alamat…'
+          }
           value={q}
           onChange={e => setQ(e.target.value)}
         />
-        <button onClick={() => (sub === 'bahan' ? setFormBahan(true) : setFormToko('tambah'))}>
-          + Tambah {sub === 'bahan' ? 'Bahan' : 'Toko'}
-        </button>
+
+        {bolehKelola && (
+          <button
+            onClick={() =>
+              sub === 'bahan'
+                ? setFormBahan(true)
+                : setFormToko('tambah')
+            }
+          >
+            + Tambah {sub === 'bahan' ? 'Bahan' : 'Toko'}
+          </button>
+        )}
       </div>
+
+      {!bolehKelola && (
+        <p className="koki-hint">
+          Mode lihat saja. Pengelolaan bahan dan supplier dilakukan oleh MANAJEMEN.
+        </p>
+      )}
 
       {sub === 'bahan' ? (
         <div className="card">
-          {hasilBahan.length === 0 && <div className="sup-kosong">Belum ada bahan</div>}
+          {hasilBahan.length === 0 && (
+            <div className="sup-kosong">Belum ada bahan.</div>
+          )}
+
           {hasilBahan.map(b => (
             <ListRow
               key={b.id}
@@ -138,7 +194,10 @@ export default function Supplier({
         </div>
       ) : (
         <div className="card">
-          {hasilToko.length === 0 && <div className="sup-kosong">Tidak ditemukan</div>}
+          {hasilToko.length === 0 && (
+            <div className="sup-kosong">Tidak ditemukan.</div>
+          )}
+
           {hasilToko.map(s => (
             <ListRow
               key={s.id}

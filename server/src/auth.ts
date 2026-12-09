@@ -8,7 +8,7 @@ export type AuthUser = {
   id: number
   nama: string
   username: string
-  role: 'STAFF' | 'BOSS'
+  role: 'KOKI' | 'LOGISTIK' | 'MANAJEMEN'
 }
 
 type JwtPayload = {
@@ -76,11 +76,21 @@ export async function authenticate(
   }
 }
 
+export function requireAnyRole(
+  user: AuthUser,
+  roles: readonly AuthUser['role'][]
+): void {
+  if (!roles.includes(user.role)) {
+    throw new HttpError(
+      403,
+      'Anda tidak memiliki izin untuk melakukan tindakan ini'
+    )
+  }
+}
+
 export function requireRole(
   user: AuthUser,
   role: AuthUser['role']
 ): void {
-  if (user.role !== role) {
-    throw new HttpError(403, 'Anda tidak memiliki izin untuk melakukan tindakan ini')
-  }
+  requireAnyRole(user, [role])
 }

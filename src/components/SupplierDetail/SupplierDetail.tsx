@@ -1,9 +1,19 @@
 import { useState } from 'react'
+
 import ListRow from '../ListRow/ListRow'
-import type { Barang, BarangMasuk, Pesanan, Supplier } from '../../types'
+
+import type { Role } from '../../auth/role'
+import type {
+  Barang,
+  BarangMasuk,
+  Pesanan,
+  Supplier,
+} from '../../types'
+
 import './SupplierDetail.css'
 
 type Props = {
+  role: Role
   supplier: Supplier
   bahan: Barang[]
   pesanan: Pesanan[]
@@ -16,13 +26,24 @@ type Props = {
 
 const formatLink = (raw?: string | null) => {
   if (!raw) return null
-  if (raw.startsWith('http://') || raw.startsWith('https://')) return raw
+
+  if (/^https?:\/\//i.test(raw)) {
+    return raw
+  }
+
   const angka = raw.replace(/\D/g, '')
+
   if (!angka) return null
-  return `https://wa.me/${angka.startsWith('0') ? '62' + angka.slice(1) : angka}`
+
+  const nomor = angka.startsWith('0')
+    ? `62${angka.slice(1)}`
+    : angka
+
+  return `https://wa.me/${nomor}`
 }
 
 export default function SupplierDetail({
+  role,
   supplier,
   bahan: semuaBarang,
   pesanan: semuaPesanan,
@@ -32,21 +53,69 @@ export default function SupplierDetail({
   onKembali,
   onEdit,
 }: Props) {
-  const terhubung = semuaBarang.filter(b => b.toko.some(t => t.id === supplier.id))
-  const belumTerhubung = semuaBarang.filter(b => !b.toko.some(t => t.id === supplier.id))
-  const pesananToko = semuaPesanan.filter(p => p.id_toko === supplier.id)
-  const masukToko = semuaMasuk.filter(m => m.id_toko === supplier.id)
+  const bolehKelola = role === 'MANAJEMEN'
 
-  const [pilihBarangId, setPilihBarangId] = useState<number>(belumTerhubung[0]?.id ?? 0)
+  const terhubung = semuaBarang.filter(b =>
+    b.toko.some(t => t.id === supplier.id)
+  )
+
+  const belumTerhubung = semuaBarang.filter(b =>
+    !b.toko.some(t => t.id === supplier.id)
+  )
+
+  const pesananToko = semuaPesanan.filter(
+    p => p.id_toko === supplier.id
+  )
+
+  const masukToko = semuaMasuk.filter(
+    m => m.id_toko === supplier.id
+  )
+
+  const [pilihBarangId, setPilihBarangId] = useState<number>(
+    belumTerhubung[0]?.id ?? 0
+  )
+
   const [sibuk, setSibuk] = useState(false)
+  const [error, setError] = useState('')
 
   const handleLink = async () => {
+    if (!bolehKelola || sibuk) return
+
     const targetId = pilihBarangId || belumTerhubung[0]?.id
+
     if (!targetId) return
+
+    setError('')
     setSibuk(true)
+
     try {
       await onLinkBarang(supplier.id, targetId)
       setPilihBarangId(0)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghubungkan bahan.'
+      )
+    } finally {
+      setSibuk(false)
+    }
+  }
+
+  const handleUnlink = async (idBarang: number) => {
+    if (!bolehKelola || sibuk) return
+
+    setError('')
+    setSibuk(true)
+
+    try {
+      await onUnlinkBarang(supplier.id, idBarang)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal melepas hubungan bahan.'
+      )
     } finally {
       setSibuk(false)
     }
@@ -54,15 +123,26 @@ export default function SupplierDetail({
 
   return (
     <>
-      <button className="ghost detail-kembali" onClick={onKembali}>← Kembali</button>
+      <button
+        className="ghost detail-kembali"
+        onClick={onKembali}
+      >
+        ← Kembali
+      </button>
 
       <div className="card">
         <div className="detail-atas">
           <div>
             <div className="detail-nama">{supplier.nama}</div>
-            <div className="detail-sub">{supplier.alamat || supplier.kategori || 'Alamat belum diisi'}</div>
+
+            <div className="detail-sub">
+              {supplier.alamat || supplier.kategori || 'Alamat belum diisi'}
+            </div>
           </div>
-          <span className={`detail-tag ${supplier.aktif !== false ? 'ok' : 'warn'}`}>
+
+          <span
+            className={`detail-tag ${supplier.aktif !== false ? 'ok' : 'warn'}`}
+          >
             {supplier.aktif !== false ? 'Aktif' : 'Nonaktif'}
           </span>
         </div>
@@ -78,13 +158,27 @@ export default function SupplierDetail({
               Buka Kontak / Link
             </a>
           )}
-          <button className="detail-btn detail-edit" onClick={onEdit}>Edit</button>
+
+          {bolehKelola && (
+            <button
+              className="detail-btn detail-edit"
+              onClick={onEdit}
+            >
+              Edit
+            </button>
+          )}
         </div>
       </div>
 
-      <h2>Barang dari toko ini (Barang dan Toko)</h2>
+      <h2>Barang dari Toko Ini</h2>
+
       <div className="card">
-        {terhubung.length === 0 && <div className="detail-kosong">Belum ada barang terhubung.</div>}
+        {terhubung.length === 0 && (
+          <div className="detail-kosong">
+            Belum ada barang terhubung.
+          </div>
+        )}
+
         {terhubung.map(b => (
           <ListRow
             key={b.id}
@@ -93,59 +187,97 @@ export default function SupplierDetail({
             tag={b.stock < b.min_stok ? 'Menipis' : 'Aman'}
             tipe={b.stock < b.min_stok ? 'bad' : 'ok'}
           >
-            <button
-              type="button"
-              className="ghost detail-unlink"
-              disabled={sibuk}
-              onClick={() => onUnlinkBarang(supplier.id, b.id)}
-            >
-              Lepas
-            </button>
+            {bolehKelola && (
+              <button
+                type="button"
+                className="ghost detail-unlink"
+                disabled={sibuk}
+                onClick={() => void handleUnlink(b.id)}
+              >
+                Lepas
+              </button>
+            )}
           </ListRow>
         ))}
 
-        {belumTerhubung.length > 0 && (
+        {bolehKelola && belumTerhubung.length > 0 && (
           <div className="detail-link-bar">
             <select
               value={pilihBarangId || belumTerhubung[0]?.id || ''}
               onChange={e => setPilihBarangId(Number(e.target.value))}
+              disabled={sibuk}
             >
               {belumTerhubung.map(b => (
-                <option key={b.id} value={b.id}>{b.nama}</option>
+                <option key={b.id} value={b.id}>
+                  {b.nama}
+                </option>
               ))}
             </select>
-            <button type="button" onClick={handleLink} disabled={sibuk}>+ Hubungkan</button>
+
+            <button
+              type="button"
+              onClick={() => void handleLink()}
+              disabled={sibuk}
+            >
+              + Hubungkan
+            </button>
           </div>
         )}
       </div>
 
-      <h2>Pesanan ke toko ini</h2>
+      {error && (
+        <div className="flow-error" style={{ marginBottom: 10 }}>
+          {error}
+        </div>
+      )}
+
+      <h2>Pesanan ke Toko Ini</h2>
+
       <div className="card">
-        {pesananToko.length === 0 && <div className="detail-kosong">Belum ada pesanan.</div>}
+        {pesananToko.length === 0 && (
+          <div className="detail-kosong">Belum ada pesanan.</div>
+        )}
+
         {pesananToko.map(p => (
           <ListRow
             key={p.id}
             judul={`Pesanan #${p.id} · ${p.tanggal}`}
-            sub={p.items.map(i => `${i.nama_barang} (${i.jumlah} ${i.satuan})`).join(', ')}
+            sub={p.items.map(i =>
+              `${i.nama_barang} (${i.jumlah} ${i.satuan})`
+            ).join(', ')}
             tag={p.status === 'completed' ? 'Selesai' : 'Menunggu'}
             tipe={p.status === 'completed' ? 'ok' : 'warn'}
           />
         ))}
       </div>
 
-      <h2>Riwayat barang masuk</h2>
+      <h2>Riwayat Barang Masuk</h2>
+
       <div className="card">
-        {masukToko.length === 0 && <div className="detail-kosong">Belum ada barang masuk.</div>}
+        {masukToko.length === 0 && (
+          <div className="detail-kosong">
+            Belum ada barang masuk.
+          </div>
+        )}
+
         {masukToko.map(m => (
           <ListRow
             key={m.id}
             judul={`Masuk #${m.id} · ${m.tanggal}`}
-            sub={m.items.map(i => `${i.nama_barang} (+${i.jumlah} ${i.satuan})`).join(', ')}
+            sub={m.items.map(i =>
+              `${i.nama_barang} (+${i.jumlah} ${i.satuan})`
+            ).join(', ')}
             tag="Diterima"
             tipe="ok"
           />
         ))}
       </div>
+
+      {!bolehKelola && (
+        <p className="koki-hint">
+          Mode lihat saja. Perubahan data supplier dan hubungan bahan hanya dapat dilakukan oleh MANAJEMEN.
+        </p>
+      )}
     </>
   )
 }

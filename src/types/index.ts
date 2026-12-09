@@ -1,4 +1,10 @@
-export type Tab = 'dashboard' | 'koki' | 'pesanan' | 'checklist' | 'supplier'
+export type Tab =
+  | 'dashboard'
+  | 'koki'
+  | 'pesanan'
+  | 'penerimaan'
+  | 'checklist'
+  | 'supplier'
 export type Tema = 'terang' | 'gelap'
 
 export type Toko = {

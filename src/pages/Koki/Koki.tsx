@@ -1,5 +1,7 @@
 import { useState } from 'react'
+
 import DailyStockPanel from './DailyStockPanel'
+
 import type {
   Barang,
   BarangBaru,
@@ -11,9 +13,13 @@ import type {
   PesananBaru,
   Supplier,
 } from '../../types'
+
+import type { Role } from '../../auth/role'
+
 import './Koki.css'
 
 type Props = {
+  role: Role
   bahan: Barang[]
   suppliers: Supplier[]
   pesanan: Pesanan[]
@@ -26,6 +32,7 @@ type Props = {
 }
 
 export default function Koki({
+  role,
   bahan,
   suppliers,
   pesanan,
@@ -41,8 +48,14 @@ export default function Koki({
 
   return (
     <>
-      {error && <div className="flow-error" style={{ marginBottom: 10 }}>{error}</div>}
+      {error && (
+        <div className="flow-error" style={{ marginBottom: 10 }}>
+          {error}
+        </div>
+      )}
+
       <DailyStockPanel
+        role={role}
         bahan={bahan}
         suppliers={suppliers}
         pesanan={pesanan}
