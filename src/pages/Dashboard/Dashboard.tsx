@@ -36,7 +36,7 @@ export default function Dashboard({
   return (
     <>
       <div className="dash-grid">
-        <StatCard nilai={supplier.filter(s => s.aktif).length} label="Toko aktif" />
+        <StatCard nilai={supplier.filter(s => s.aktif !== false).length} label="Toko aktif" />
         <StatCard nilai={pesananMenunggu.length} label="Pesanan menunggu" />
         <StatCard nilai={`${persen}%`} label="Checklist selesai" />
         <StatCard nilai={menipis.length} label="Stok menipis" />

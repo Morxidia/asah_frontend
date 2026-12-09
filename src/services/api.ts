@@ -96,12 +96,12 @@ export const api = {
   createToko: (body: SupplierBaru) =>
     request<Supplier>('/api/toko', {
       method: 'POST',
-      body: JSON.stringify({ ...body, jenis: body.kategori }),
+      body: JSON.stringify(body),
     }),
   updateToko: (id: number, body: SupplierBaru) =>
     request<Supplier>(`/api/toko/${id}`, {
       method: 'PUT',
-      body: JSON.stringify({ ...body, jenis: body.kategori }),
+      body: JSON.stringify(body),
     }),
   linkBarangToko: (idToko: number, idBarang: number) =>
     request<{ id_barang: number; id_toko: number }>(`/api/toko/${idToko}/barang`, {

@@ -4,14 +4,20 @@ export type Tema = 'terang' | 'gelap'
 export type Toko = {
   id: number
   nama: string
-  jenis: string
-  kategori: string
-  telp: string
-  aktif: boolean
+  alamat?: string | null
+  linkToko?: string | null
+  jenis?: string
+  kategori?: string
+  telp?: string
+  aktif?: boolean
 }
 
 export type Supplier = Toko
-export type SupplierBaru = Omit<Toko, 'id' | 'jenis'>
+export type SupplierBaru = {
+  nama: string
+  alamat?: string | null
+  linkToko?: string | null
+}
 
 export type TokoRef = {
   id: number

@@ -14,9 +14,12 @@ type Props = {
   onEdit: () => void
 }
 
-const nomorWa = (telp: string) => {
-  const angka = telp.replace(/\D/g, '')
-  return angka.startsWith('0') ? '62' + angka.slice(1) : angka
+const formatLink = (raw?: string | null) => {
+  if (!raw) return null
+  if (raw.startsWith('http://') || raw.startsWith('https://')) return raw
+  const angka = raw.replace(/\D/g, '')
+  if (!angka) return null
+  return `https://wa.me/${angka.startsWith('0') ? '62' + angka.slice(1) : angka}`
 }
 
 export default function SupplierDetail({
@@ -57,23 +60,24 @@ export default function SupplierDetail({
         <div className="detail-atas">
           <div>
             <div className="detail-nama">{supplier.nama}</div>
-            <div className="detail-sub">{supplier.kategori} · {supplier.telp}</div>
+            <div className="detail-sub">{supplier.alamat || supplier.kategori || 'Alamat belum diisi'}</div>
           </div>
-          <span className={`detail-tag ${supplier.aktif ? 'ok' : 'warn'}`}>
-            {supplier.aktif ? 'Aktif' : 'Nonaktif'}
+          <span className={`detail-tag ${supplier.aktif !== false ? 'ok' : 'warn'}`}>
+            {supplier.aktif !== false ? 'Aktif' : 'Nonaktif'}
           </span>
         </div>
 
         <div className="detail-aksi">
-          <a className="detail-btn" href={`tel:${supplier.telp}`}>Telepon</a>
-          <a
-            className="detail-btn wa"
-            href={`https://wa.me/${nomorWa(supplier.telp)}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            WhatsApp
-          </a>
+          {formatLink(supplier.linkToko ?? supplier.telp) && (
+            <a
+              className="detail-btn wa"
+              href={formatLink(supplier.linkToko ?? supplier.telp)!}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Buka Kontak / Link
+            </a>
+          )}
           <button className="detail-btn detail-edit" onClick={onEdit}>Edit</button>
         </div>
       </div>

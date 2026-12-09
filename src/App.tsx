@@ -30,7 +30,7 @@ const judul: Record<Tab, string> = {
   koki: 'Stok Harian',
   pesanan: 'Pesanan & Belanja',
   checklist: 'Checklist',
-  supplier: 'Direktori Toko',
+  supplier: 'Master Bahan & Toko',
 }
 
 const bacaTema = (): Tema => {
@@ -267,6 +267,7 @@ export default function App({ user, onKeluar }: Props) {
                 barangMasuk={barangMasuk}
                 onTambah={tambahSupplier}
                 onUbah={ubahSupplier}
+                onTambahBarang={tambahBarang}
                 onLinkBarang={linkBarang}
                 onUnlinkBarang={unlinkBarang}
               />
