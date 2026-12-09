@@ -1,30 +1,59 @@
-"""FastAPI entry point for the data-free Gen AI service prototype."""
+"""FastAPI entry point for the local Gen AI service prototype."""
 
 import os
 import secrets
+import sqlite3
+import time
+import uuid
+import logging
 from pathlib import Path
+from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse
 from fastapi.security import APIKeyHeader
 from dotenv import load_dotenv
 
-from ai_service.gemini import GeminiError, interpret_with_gemini
+from ai_service import actions, aspects, limits, llm
+from ai_service.gemini import (
+    GeminiError,
+    GeminiRateLimited,
+    GeminiTimeout,
+    interpret_with_gemini,
+)
+from ai_service import telegram
+from ai_service.recommendation import supplier_narrative
+from ai_service import context as session_ctx
+from ai_service.chat import AssistantTurnResponse, ChatRequest, ChatResponse, chat, finish
+from ai_service.audit import ChatLogsResponse, ChatMissesResponse, recent, recent_misses, record, record_miss
 from ai_service.logic import build_draft, build_draft_from_interpretation
 from ai_service.models import (
+    ActionExecuteRequest,
+    ActionResult,
     ErrorResponse,
     GenerateRequest,
     GenerateResponse,
     IntentResponse,
+    KnowledgeSearchRequest,
+    SearchResponse,
     SentimentResponse,
+    SupplierAssessRequest,
+    SupplierAssessResponse,
+    StockForecastRequest,
+    StockForecastResponse,
+    SupplierRecommendRequest,
+    SupplierRecommendResponse,
     TextRequest,
 )
 
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
-app = FastAPI(title="Sultaf Gen AI Service", version="0.3.0")
+app = FastAPI(title="Sultaf Gen AI Service", version="0.11.0")
+STARTED_AT = datetime.now(timezone.utc).isoformat(timespec="seconds")
+logger = logging.getLogger(__name__)
 service_token = APIKeyHeader(name="X-Service-Token", auto_error=False)
 common_errors = {
     401: {"model": ErrorResponse, "description": "Token layanan tidak valid."},
@@ -34,7 +63,7 @@ common_errors = {
 }
 
 
-def require_service_token(value: str | None = Depends(service_token)) -> None:
+async def require_service_token(value: str | None = Depends(service_token)) -> None:
     configured = os.getenv("GENAI_SERVICE_TOKEN")
     if not configured:
         raise HTTPException(status_code=503, detail={"code": "SERVICE_UNAVAILABLE", "message": "Token layanan belum dikonfigurasi."})
@@ -53,28 +82,60 @@ async def validation_error(_request: Request, error: RequestValidationError) -> 
 @app.exception_handler(HTTPException)
 async def http_error(_request: Request, error: HTTPException) -> JSONResponse:
     detail = error.detail
+    headers = dict(error.headers) if error.headers else None
     if isinstance(detail, dict) and "code" in detail:
-        return JSONResponse(status_code=error.status_code, content={"error": detail})
-    return JSONResponse(status_code=error.status_code, content={"error": {"code": "SERVICE_UNAVAILABLE", "message": str(detail)}})
+        return JSONResponse(status_code=error.status_code, content={"error": detail}, headers=headers)
+    return JSONResponse(status_code=error.status_code,
+                        content={"error": {"code": "SERVICE_UNAVAILABLE", "message": str(detail)}}, headers=headers)
+
+
+async def rate_limit(request: Request) -> None:
+    """Fixed-window request budget per caller; Express still owns the real quota."""
+    key = request.client.host if request.client else "unknown"
+    allowed, retry_after = limits.check(key)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail={"code": "RATE_LIMITED", "message": "Terlalu banyak permintaan; coba lagi setelah waktu tunggu."},
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 @app.get("/health", include_in_schema=False)
 def health() -> dict[str, str]:
-    return {"status": "ok", "mode": "prototype"}
+    from ai_service import llm
+
+    return {"status": "ok", "mode": "prototype", "version": app.version,
+            "started_at": STARTED_AT, "llm": llm.provider()}
 
 
 @app.post(
     "/api/v1/procurement/generate",
     response_model=GenerateResponse,
     responses={**common_errors, 429: {"model": ErrorResponse, "description": "Kuota AI dibatasi."}},
-    dependencies=[Depends(require_service_token)],
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
 )
 async def generate(request: GenerateRequest) -> GenerateResponse:
     if not os.getenv("GEMINI_API_KEY"):
         return build_draft(request)
     try:
         interpretation = await interpret_with_gemini(request)
-        return build_draft_from_interpretation(request, interpretation)
+        mode = llm.provider() if llm.provider() != "none" else "gemini"
+        return build_draft_from_interpretation(request, interpretation, generation_mode=mode)
+    except GeminiTimeout as error:
+        if limits.upstream_strict():
+            raise HTTPException(status_code=504, detail={
+                "code": "TIMEOUT",
+                "message": "Layanan AI melewati batas waktu; gunakan input manual.",
+            }) from error
+        return build_draft(request)
+    except GeminiRateLimited as error:
+        if limits.upstream_strict():
+            raise HTTPException(status_code=429, detail={
+                "code": "RATE_LIMITED",
+                "message": "Kuota AI dibatasi; gunakan input manual.",
+            }) from error
+        return build_draft(request)
     except (GeminiError, ValueError):
         # The backup uses only supplied data; no guessed ID, recipe, or price.
         return build_draft(request)
@@ -84,17 +145,231 @@ async def generate(request: GenerateRequest) -> GenerateResponse:
     "/api/v1/intent/route",
     response_model=IntentResponse,
     responses=common_errors,
-    dependencies=[Depends(require_service_token)],
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
 )
-def route_intent(_request: TextRequest) -> None:
-    raise HTTPException(status_code=503, detail={"code": "SERVICE_UNAVAILABLE", "message": "Model intent belum dilatih; endpoint belum tersedia."})
+async def route_intent(request: TextRequest) -> IntentResponse:
+    from ai_service.intent import MODEL_PATH, route
+
+    if not MODEL_PATH.is_file():
+        raise HTTPException(status_code=503, detail={"code": "SERVICE_UNAVAILABLE", "message": "Artefak model intent belum tersedia."})
+    return route(request.message)
+
+
+@app.post(
+    "/api/v1/knowledge/search",
+    response_model=SearchResponse,
+    responses=common_errors,
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
+)
+async def search_knowledge(request: KnowledgeSearchRequest) -> SearchResponse:
+    from ai_service.rag import retrieve
+
+    filters = {key: value for key in ("source_type", "category", "status")
+               if (value := getattr(request, key)) is not None}
+    return SearchResponse(results=retrieve(request.message, metadata_filter=filters))
+
+
+@app.post(
+    "/api/v1/stock/forecast",
+    response_model=StockForecastResponse,
+    responses=common_errors,
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
+)
+async def stock_forecast(request: StockForecastRequest) -> StockForecastResponse:
+    """Proyeksi stok dari histori sintetis: outflow model, days-to-empty, rekomendasi beli."""
+    from ai_service import forecast as stock_model
+
+    try:
+        payload = stock_model.forecast(
+            limit=request.limit,
+            material_ids=[request.id_bahan] if request.id_bahan else None,
+            horizon=request.horizon_hari,
+        )
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail={
+            "code": "SERVICE_UNAVAILABLE", "message": "Histori stok belum tersedia.",
+        }) from error
+    return StockForecastResponse(**payload)
+
+
+@app.post(
+    "/api/v1/actions/execute",
+    response_model=ActionResult,
+    responses=common_errors,
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
+)
+async def execute_action(request: ActionExecuteRequest) -> ActionResult:
+    """Run a proposed quick action. A human confirmation is mandatory."""
+    return await perform_action(request)
+
+
+async def perform_action(request: ActionExecuteRequest) -> ActionResult:
+    if not request.confirmed:
+        raise HTTPException(status_code=422, detail={
+            "code": "VALIDATION_ERROR",
+            "message": "Aksi butuh konfirmasi pengguna (confirmed=true).",
+        })
+    try:
+        action = actions.take(request.action_id)
+    except KeyError as error:
+        raise HTTPException(status_code=422, detail={
+            "code": "VALIDATION_ERROR",
+            "message": error.args[0] if error.args else "Aksi tidak dapat dijalankan.",
+        }) from error
+    if action.kind == actions.KIND_TELEGRAM_SUMMARY:
+        result = await telegram.send_message(action.payload.get("text", ""))
+        return ActionResult(action_id=action.id, kind=action.kind, status=result["status"],
+                            detail=result["detail"], preview=result.get("preview"))
+    if action.kind == actions.KIND_SUPPLIER_RECOMMEND:
+        data = aspects.material_recommendations(action.payload.get("id_bahan", ""), aspects.weights(), 3)
+        return ActionResult(action_id=action.id, kind=action.kind, status="completed",
+                            detail="Rekomendasi cepat dihitung lokal dari data simulasi.", data=data)
+    if action.kind == actions.KIND_SUPPLIER_ASSESS:
+        ranking = aspects.assess_suppliers(action.payload.get("supplier_ids"), aspects.merge_weights(None))[:5]
+        narrative, mode = await supplier_narrative(ranking)
+        return ActionResult(action_id=action.id, kind=action.kind, status="completed",
+                            detail=f"Penilaian supplier dibuat dengan mode {mode}.",
+                            data={"ranking": ranking, "recommendation": narrative})
+    raise HTTPException(status_code=422, detail={
+        "code": "VALIDATION_ERROR", "message": "Jenis aksi tidak didukung.",
+    })
+
+
+@app.post(
+    "/api/v1/supplier/assess",
+    response_model=SupplierAssessResponse,
+    responses=common_errors,
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
+)
+async def supplier_assess(request: SupplierAssessRequest) -> SupplierAssessResponse:
+    """Weighted aspect scores per supplier; numbers local, prose from Gemini or template."""
+    try:
+        ranking = aspects.assess_suppliers(request.supplier_ids, aspects.merge_weights(request.weights))
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail={
+            "code": "SERVICE_UNAVAILABLE", "message": "Data ulasan supplier belum tersedia.",
+        }) from error
+    top = ranking[:request.top]
+    narrative, mode = await supplier_narrative(top)
+    return SupplierAssessResponse(ranking=top, recommendation=narrative, generation_mode=mode)
+
+
+@app.post(
+    "/api/v1/supplier/recommend",
+    response_model=SupplierRecommendResponse,
+    responses=common_errors,
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
+)
+async def supplier_recommend(request: SupplierRecommendRequest) -> SupplierRecommendResponse:
+    """Quick recommendation: price plus supplier aspect score for one material."""
+    result = aspects.material_recommendations(request.id_bahan, aspects.weights(), request.limit)
+    return SupplierRecommendResponse(**result)
+
+
+@app.post(
+    "/api/v1/chat/respond",
+    response_model=ChatResponse,
+    responses=common_errors,
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
+)
+async def handle_chat(request: ChatRequest, http_response: Response) -> ChatResponse:
+    request_id = str(uuid.uuid4())
+    http_response.headers["X-Request-ID"] = request_id
+    http_response.headers["Cache-Control"] = "no-store"
+    started = time.perf_counter()
+    try:
+        result = await chat(request)
+        result.answer = finish(result.answer, request.session_id)
+        result.request_id = request_id
+        status = 200
+        return result
+    except Exception:
+        result = None
+        status = 500
+        raise
+    finally:
+        try:
+            record(request_id, result, round((time.perf_counter() - started) * 1000), status)
+            record_miss(request_id, result, request.message)
+        except sqlite3.Error:
+            logger.warning("Chat audit write failed; request_id=%s", request_id)
+
+
+async def respond(request: ChatRequest, response: Response) -> ChatResponse:
+    return await handle_chat(request, response)
+
+
+@app.post(
+    "/api/v1/assistant/turn",
+    response_model=AssistantTurnResponse,
+    responses=common_errors,
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
+)
+async def assistant_turn(request: ChatRequest, http_response: Response) -> AssistantTurnResponse:
+    """One conversation turn that also returns the assistant state (menu, porsi, tahap)."""
+    result = await handle_chat(request, http_response)
+    return AssistantTurnResponse(response=result, state=session_ctx.state(request.session_id) or {})
+
+
+@app.get(
+    "/api/v1/chat/logs",
+    response_model=ChatLogsResponse,
+    responses=common_errors,
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
+)
+async def chat_logs(response: Response, limit: int = Query(default=20, ge=1, le=100)) -> ChatLogsResponse:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return recent(limit)
+    except sqlite3.Error as error:
+        raise HTTPException(status_code=503, detail={"code": "SERVICE_UNAVAILABLE", "message": "Riwayat chat belum tersedia."}) from error
+
+
+@app.get(
+    "/api/v1/chat/misses",
+    response_model=ChatMissesResponse,
+    responses=common_errors,
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
+)
+async def chat_misses(response: Response, limit: int = Query(default=20, ge=1, le=100)) -> ChatMissesResponse:
+    """Answers worth reviewing: clarification, out-of-scope, or fallback."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return recent_misses(limit)
+    except sqlite3.Error as error:
+        raise HTTPException(status_code=503, detail={"code": "SERVICE_UNAVAILABLE", "message": "Riwayat miss belum tersedia."}) from error
+
+
+def require_local_demo(request: Request) -> None:
+    host = request.client.host if request.client else ""
+    if os.getenv("AE_USE_SYNTHETIC_DEMO") != "1" or host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=404, detail="Halaman demo tidak tersedia.")
+
+
+@app.get("/demo/chat", include_in_schema=False)
+async def demo_chat_page(request: Request) -> FileResponse:
+    require_local_demo(request)
+    return FileResponse(Path(__file__).parent / "static/chat.html")
+
+
+@app.post("/demo/chat/respond", response_model=ChatResponse, include_in_schema=False)
+async def demo_chat_respond(request: Request, body: ChatRequest, response: Response) -> ChatResponse:
+    require_local_demo(request)
+    return await handle_chat(body, response)
+
+
+@app.post("/demo/actions/execute", response_model=ActionResult, include_in_schema=False)
+async def demo_action_execute(request: Request, body: ActionExecuteRequest) -> ActionResult:
+    """Local demo only: same confirmation rule, no service token."""
+    require_local_demo(request)
+    return await perform_action(body)
 
 
 @app.post(
     "/api/v1/sentiment/analyze",
     response_model=SentimentResponse,
     responses=common_errors,
-    dependencies=[Depends(require_service_token)],
+    dependencies=[Depends(require_service_token), Depends(rate_limit)],
 )
 def analyze_sentiment(_request: TextRequest) -> None:
     raise HTTPException(status_code=503, detail={"code": "SERVICE_UNAVAILABLE", "message": "Model sentimen belum dilatih; endpoint belum tersedia."})

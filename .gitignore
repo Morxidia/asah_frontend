@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 .env
 .pytest_cache/
+.local_chroma/
+.local_data/
+.audit_test/

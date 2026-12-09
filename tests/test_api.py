@@ -4,6 +4,7 @@ import json
 import os
 import asyncio
 import unittest
+import uuid
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -26,7 +27,7 @@ def sample_request() -> dict:
 
 class ServiceTests(unittest.TestCase):
     def setUp(self):
-        self.environment = patch.dict(os.environ, {"GENAI_SERVICE_TOKEN": TOKEN["X-Service-Token"], "GEMINI_API_KEY": ""})
+        self.environment = patch.dict(os.environ, {"GENAI_SERVICE_TOKEN": TOKEN["X-Service-Token"], "GEMINI_API_KEY": "", "GENAI_RATE_LIMIT_PER_MINUTE": "1000"})
         self.environment.start()
         self.addCleanup(self.environment.stop)
         self.client = TestClient(app)
@@ -92,17 +93,116 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(unauthorized.status_code, 401)
         self.assertEqual(unauthorized.json()["error"]["code"], "UNAUTHORIZED")
 
-    def test_optional_models_return_unavailable_without_fake_results(self):
-        for path in ("/api/v1/intent/route", "/api/v1/sentiment/analyze"):
-            with self.subTest(path=path):
-                response = self.client.post(path, json={"message": "Kapulaga habis"}, headers=TOKEN)
-                self.assertEqual(response.status_code, 503)
-                self.assertEqual(response.json()["error"]["code"], "SERVICE_UNAVAILABLE")
+    def test_intent_routes_kitchen_stockout_but_not_supplier_question(self):
+        urgent = self.client.post("/api/v1/intent/route", json={"message": "stok kapulaga di dapur habis, cari pengganti segera"}, headers=TOKEN)
+        supplier = self.client.post("/api/v1/intent/route", json={"message": "kapulaga di toko masih ada?"}, headers=TOKEN)
+        self.assertEqual(urgent.status_code, 200)
+        self.assertEqual(urgent.json()["intent"], "urgent_stockout")
+        self.assertEqual(supplier.json()["intent"], "supplier_inquiry")
+
+    def test_sentiment_unavailable_without_fake_results(self):
+        response = self.client.post("/api/v1/sentiment/analyze", json={"message": "Kapulaga bagus"}, headers=TOKEN)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["error"]["code"], "SERVICE_UNAVAILABLE")
+
+    def test_chat_routes_draft_and_grounded_recipe(self):
+        with patch.dict(os.environ, {"AE_USE_SYNTHETIC_DEMO": "1"}):
+            draft = self.client.post("/api/v1/chat/respond", json={"message": "tolong buat daftar belanja nasi mandhi ayam 20 porsi"}, headers=TOKEN)
+            recipe = self.client.post("/api/v1/chat/respond", json={"message": "resep nasi mandhi ayam apa saja?"}, headers=TOKEN)
+        self.assertEqual(draft.status_code, 200)
+        self.assertEqual(draft.json()["outcome"], "draft_ready")
+        self.assertIn("Draft belanja Nasi Mandhi Ayam siap", draft.json()["answer"])
+        self.assertIn("Estimasi total Rp", draft.json()["answer"])
+        self.assertGreater(len(draft.json()["draft"]["draft_items"]), 0)
+        self.assertEqual(recipe.status_code, 200)
+        self.assertEqual([source["source_id"] for source in recipe.json()["sources"]], ["resep:R002"])
+        self.assertIn("[resep:R002]", recipe.json()["answer"])
+
+    def test_knowledge_metadata_filter_and_draft_disclaimer(self):
+        filtered = self.client.post("/api/v1/knowledge/search", json={
+            "message": "alur draft belanja", "source_type": "knowledge", "status": "draft"
+        }, headers=TOKEN)
+        self.assertEqual(filtered.status_code, 200)
+        self.assertTrue(filtered.json()["results"])
+        self.assertTrue(all(item["source_id"].startswith("kb:") and item["status"] == "draft"
+                            for item in filtered.json()["results"]))
+        category = self.client.post("/api/v1/knowledge/search", json={
+            "message": "alur draft belanja", "source_type": "knowledge", "category": "procurement"
+        }, headers=TOKEN)
+        self.assertEqual([item["source_id"] for item in category.json()["results"]], ["kb:alur-draft-belanja"])
+        approved = self.client.post("/api/v1/knowledge/search", json={
+            "message": "alur draft belanja", "source_type": "knowledge", "status": "approved"
+        }, headers=TOKEN)
+        self.assertEqual(approved.status_code, 200)
+        self.assertEqual(approved.json()["results"], [])
+        with patch.dict(os.environ, {"AE_USE_SYNTHETIC_DEMO": "1"}):
+            answer = self.client.post("/api/v1/chat/respond", json={"message": "Bagaimana alur draft belanja?"}, headers=TOKEN)
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(answer.json()["intent"], "general_faq")
+        self.assertIn("belum divalidasi mitra", answer.json()["answer"])
+        self.assertTrue(any(source["source_id"].startswith("kb:") for source in answer.json()["sources"]))
+
+    def test_chat_urgent_requires_specific_material_and_only_returns_its_offers(self):
+        with patch.dict(os.environ, {"AE_USE_SYNTHETIC_DEMO": "1"}):
+            ambiguous = self.client.post("/api/v1/chat/respond", json={"message": "stok kapulaga di dapur habis, cari supplier segera"}, headers=TOKEN)
+            specific = self.client.post("/api/v1/chat/respond", json={"message": "stok kapulaga hijau di dapur habis, cari supplier segera"}, headers=TOKEN)
+        self.assertEqual(ambiguous.json()["outcome"], "needs_clarification")
+        self.assertEqual(specific.status_code, 200)
+        self.assertTrue(specific.json()["sources"])
+        source_ids = [source["source_id"] for source in specific.json()["sources"]]
+        offers = [source_id for source_id in source_ids if source_id.startswith("penawaran:")]
+        self.assertTrue(offers)
+        self.assertTrue(all(source_id.endswith(":B006") for source_id in offers))
+        # Shop rows carry the demo contact details for the chosen offers.
+        self.assertTrue(any(source_id.startswith("toko:") for source_id in source_ids))
+
+    def test_chat_audit_records_mode_without_prompt_or_secret(self):
+        # A workspace-owned file keeps this test independent of OS temp-dir permissions.
+        store = Path(__file__).parent / ".audit_test"
+        store.mkdir(parents=True, exist_ok=True)
+        db = store / f"{uuid.uuid4().hex}.sqlite3"
+        self.addCleanup(lambda: db.unlink(missing_ok=True))
+        with patch.dict(os.environ, {"AE_USE_SYNTHETIC_DEMO": "1", "GENAI_AUDIT_DB_PATH": str(db)}):
+                sent = self.client.post("/api/v1/chat/respond", json={"message": "resep nasi mandhi ayam apa saja?"}, headers=TOKEN)
+                history = self.client.get("/api/v1/chat/logs?limit=5", headers=TOKEN)
+                denied = self.client.get("/api/v1/chat/logs?limit=5")
+                self.assertEqual(sent.status_code, 200)
+                self.assertEqual(history.status_code, 200)
+                self.assertEqual(denied.status_code, 401)
+                entry = history.json()["logs"][0]
+                self.assertEqual(entry["request_id"], sent.headers["X-Request-ID"])
+                self.assertEqual(entry["generation_mode"], "extractive_fallback")
+                self.assertEqual(entry["source_ids"], ["resep:R002"])
+                self.assertNotIn("resep nasi mandhi ayam apa saja?", json.dumps(history.json()).lower())
+                self.assertNotIn(TOKEN["X-Service-Token"], json.dumps(history.json()))
+
+    def test_chat_does_not_guess_menu_unit_or_material_variant(self):
+        with patch.dict(os.environ, {"AE_USE_SYNTHETIC_DEMO": "1"}):
+            def ask(message):
+                response = self.client.post("/api/v1/chat/respond", json={"message": message}, headers=TOKEN)
+                self.assertEqual(response.status_code, 200)
+                return response.json()
+
+            self.assertEqual(ask("halo")["outcome"], "answered")
+            egg = ask("beli telur 2 kg")
+            self.assertEqual(egg["intent"], "procurement_request")
+            self.assertEqual(egg["outcome"], "needs_clarification")
+            self.assertIn("tidak dapat dikonversi", egg["answer"])
+            self.assertEqual(ask("berapa harga kapulaga?")["outcome"], "needs_clarification")
+            mandhi = ask("besok nasi mandhi 30 porsi")
+            self.assertIn("Nasi Mandhi Kambing", mandhi["answer"])
+            self.assertEqual(mandhi["outcome"], "needs_clarification")
+            cheapest = ask("ada beras basmati di toko mana yang paling murah?")
+            self.assertEqual(cheapest["generation_mode"], "structured_data")
+            self.assertIn("Rp50.500/kg", cheapest["answer"])
+            directory = ask("dimana Pasar Beringharjo?")
+            self.assertEqual(directory["outcome"], "answered")
 
     def test_openapi_contains_contract_paths(self):
         paths = self.client.get("/openapi.json").json()["paths"]
         self.assertIn("/api/v1/procurement/generate", paths)
         self.assertIn("/api/v1/intent/route", paths)
+        self.assertIn("/api/v1/chat/respond", paths)
         self.assertIn("/api/v1/sentiment/analyze", paths)
 
     def test_gemini_payload_sends_no_prices_or_supplier_contacts(self):

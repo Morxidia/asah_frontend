@@ -22,11 +22,18 @@ class TextRequest(StrictModel):
         return value
 
 
+class KnowledgeSearchRequest(TextRequest):
+    source_type: Literal["catalog", "recipe", "supplier", "knowledge"] | None = None
+    category: str | None = Field(default=None, max_length=50)
+    status: Literal["draft", "approved", "synthetic"] | None = None
+
+
 class CatalogItem(StrictModel):
     id_bahan: UUID
     nama_bahan: str = Field(min_length=1, max_length=100)
     satuan: str = Field(min_length=1, max_length=20)
     spesifikasi: str = Field(default="", max_length=500)
+    aliases: list[str] = Field(default_factory=list, max_length=20)
 
 
 class RecipeIngredient(StrictModel):
@@ -76,10 +83,10 @@ class GenerateRequest(TextRequest):
 
 
 Intent = Literal[
-    "procurement_request", "supplier_inquiry", "urgent_stockout", "general_faq"
+    "procurement_request", "supplier_inquiry", "urgent_stockout", "general_faq", "inventory_status"
 ]
 Outcome = Literal["draft_ready", "needs_clarification", "answered", "out_of_scope"]
-GenerationMode = Literal["gemini", "deterministic_fallback"]
+GenerationMode = Literal["gemini", "deepseek", "deterministic_fallback"]
 
 
 class DraftItem(StrictModel):
@@ -109,6 +116,20 @@ class IntentResponse(StrictModel):
     confidence: float = Field(ge=0, le=1)
 
 
+class SearchResult(StrictModel):
+    source_id: str
+    source_type: Literal["catalog", "recipe", "supplier", "knowledge"]
+    content: str
+    score: float = Field(ge=0, le=1)
+    category: str = ""
+    status: str = "synthetic"
+
+
+class SearchResponse(StrictModel):
+    results: list[SearchResult]
+    data_label: str = "synthetic_demo"
+
+
 class SentimentResponse(StrictModel):
     label: Literal["positive", "negative"]
     confidence: float = Field(ge=0, le=1)
@@ -123,3 +144,117 @@ class ErrorDetail(StrictModel):
 
 class ErrorResponse(StrictModel):
     error: ErrorDetail
+
+
+class AspectBreakdown(StrictModel):
+    mentions: int = Field(ge=0)
+    score: float = Field(ge=-1, le=1)
+    weight: float = Field(ge=0, le=1)
+    weighted: float
+
+
+class SupplierAssessment(StrictModel):
+    id_toko: str = Field(min_length=1, max_length=20)
+    nama_toko: str = Field(min_length=1, max_length=150)
+    review_count: int = Field(ge=0)
+    composite: float = Field(ge=0, le=100)
+    label: str
+    aspects: dict[str, AspectBreakdown]
+
+
+class SupplierAssessRequest(StrictModel):
+    supplier_ids: list[str] | None = Field(default=None, max_length=50)
+    weights: dict[str, float] | None = None
+    top: int = Field(default=10, ge=1, le=50)
+
+    @field_validator("weights")
+    @classmethod
+    def known_aspects(cls, value: dict[str, float] | None) -> dict[str, float] | None:
+        if value is None:
+            return value
+        from ai_service.aspects import ASPECTS
+
+        unknown = set(value) - set(ASPECTS)
+        if unknown:
+            raise ValueError("aspek tidak dikenal: " + ", ".join(sorted(unknown)))
+        return value
+
+
+class SupplierAssessResponse(StrictModel):
+    ranking: list[SupplierAssessment]
+    recommendation: str
+    generation_mode: Literal["gemini", "deepseek", "template"]
+    data_label: str = "synthetic_demo"
+
+
+class SupplierOption(StrictModel):
+    id_toko: str
+    nama_toko: str
+    harga_per_satuan: float = Field(ge=0)
+    satuan_harga: str
+    harga_per_satuan_baku: float = Field(ge=0)
+    composite: float = Field(ge=0, le=100)
+    skor_akhir: float = Field(ge=0, le=100)
+    alasan: list[str]
+
+
+class SupplierRecommendRequest(StrictModel):
+    id_bahan: str = Field(min_length=1, max_length=20)
+    limit: int = Field(default=3, ge=1, le=10)
+
+
+class SupplierRecommendResponse(StrictModel):
+    id_bahan: str
+    nama_bahan: str
+    options: list[SupplierOption]
+    data_label: str = "synthetic_demo"
+
+
+class QuickAction(StrictModel):
+    id: str = Field(min_length=8, max_length=64)
+    kind: Literal["telegram_summary", "supplier_assess", "supplier_recommend"]
+    label: str = Field(min_length=1, max_length=80)
+    requires_confirmation: bool = True
+
+
+class StockForecastRequest(StrictModel):
+    id_bahan: str | None = Field(default=None, max_length=20)
+    limit: int = Field(default=5, ge=1, le=20)
+    horizon_hari: int = Field(default=7, ge=1, le=30)
+
+
+class StockForecastItem(StrictModel):
+    id_bahan: str
+    nama_bahan: str
+    satuan: str
+    stok_sekarang: float = Field(ge=0)
+    stok_minimum: float = Field(ge=0)
+    proyeksi: list[float]
+    proyeksi_akhir: float = Field(ge=0)
+    hari_habis: int | None = None
+    status: str
+    rekomendasi_beli: float = Field(ge=0)
+    rata_keluar_7: float = Field(ge=0)
+
+
+class StockForecastResponse(StrictModel):
+    items: list[StockForecastItem]
+    model_terpilih: str
+    metrik: dict[str, float]
+    horizon_hari: int
+    data_label: str = "synthetic_demo"
+    jumlah_bahan: int = Field(ge=0)
+
+
+class ActionExecuteRequest(StrictModel):
+    action_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
+    confirmed: bool = False
+
+
+class ActionResult(StrictModel):
+    action_id: str
+    kind: str
+    status: Literal["sent", "mocked", "failed", "completed"]
+    detail: str
+    preview: str | None = None
+    data: dict | None = None

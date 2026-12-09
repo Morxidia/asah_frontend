@@ -12,6 +12,7 @@ UNIT_FACTORS = {
     "g": ("mass", Decimal("1")),
     "gram": ("mass", Decimal("1")),
     "kg": ("mass", Decimal("1000")),
+    "kilo": ("mass", Decimal("1000")),
     "ons": ("mass", Decimal("100")),
     "ml": ("volume", Decimal("1")),
     "l": ("volume", Decimal("1000")),
@@ -20,8 +21,8 @@ UNIT_FACTORS = {
     "butir": ("butir", Decimal("1")),
     "ikat": ("ikat", Decimal("1")),
 }
-QUANTITY = r"(?<![-\d])(?P<quantity>\d+(?:[.,]\d+)?)\s*(?P<unit>kg|gram|ons|g|ml|liter|l|pcs|butir|ikat)"
-PORTIONS = re.compile(r"\b(\d+)\s+porsi\b", re.IGNORECASE)
+QUANTITY = r"(?<![-\d])(?P<quantity>\d+(?:[.,]\d+)?)\s*(?P<unit>kilo|kg|gram|ons|g|ml|liter|l|pcs|butir|ikat)"
+PORTIONS = re.compile(r"\b(\d+)\s*(?:porsi|orang|pax)\b", re.IGNORECASE)
 
 
 def normalize(value: str) -> str:
@@ -52,7 +53,11 @@ def unmatched_quantity_mentions(message: str, catalog: list[CatalogItem]) -> lis
     unmatched = []
     for match in re.finditer(rf"{QUANTITY}\s+(?P<name>[^\d,.;]+)", message, re.IGNORECASE):
         name = re.split(r"\b(?:dan|untuk|besok|hari ini)\b", match.group("name"), maxsplit=1)[0].strip()
-        if name and not any(normalize(item.nama_bahan) == normalize(name) for item in catalog):
+        name = re.sub(r"\s+(?:ya|dong|tolong)$", "", name).strip()
+        name = re.sub(r"^(?:sama|dan)\s+", "", name).strip()
+        if name in {"ya", "dong", "tolong"}:
+            continue
+        if name and not any(normalize(alias) == normalize(name) for item in catalog for alias in [item.nama_bahan, *item.aliases]):
             unmatched.append(name)
     return list(dict.fromkeys(unmatched))
 
@@ -84,6 +89,12 @@ def make_item(request: GenerateRequest, catalog_item: CatalogItem, quantity: Dec
     )
 
 
+def portions_in(message: str) -> int | None:
+    """Explicit portion count in the message, if any."""
+    match = PORTIONS.search(normalize(message))
+    return int(match.group(1)) if match else None
+
+
 def build_draft(request: GenerateRequest) -> GenerateResponse:
     message = normalize(request.message)
     catalog = {item.id_bahan: item for item in request.catalog}
@@ -111,16 +122,28 @@ def build_draft(request: GenerateRequest) -> GenerateResponse:
     else:
         occupied = []
         positioned = []
-        for material in sorted(request.catalog, key=lambda item: len(item.nama_bahan), reverse=True):
-            pattern = rf"(?<!\w){re.escape(normalize(material.nama_bahan))}(?!\w)"
+        variants = sorted(((alias, material) for material in request.catalog for alias in [material.nama_bahan, *material.aliases]), key=lambda pair: len(pair[0]), reverse=True)
+        for alias, material in variants:
+            pattern = rf"(?<!\w){re.escape(normalize(alias))}(?!\w)"
             for match in re.finditer(pattern, message):
                 if any(match.start() < end and match.end() > start for start, end in occupied):
                     continue
+                if any(other.id_bahan != material.id_bahan and normalize(other_alias).startswith(normalize(alias) + " ")
+                       for other in request.catalog for other_alias in [other.nama_bahan, *other.aliases]):
+                    issues.append(f"Nama {alias} ambigu; pilih spesifikasi bahan.")
                 occupied.append((match.start(), match.end()))
                 found = quantity_near_name(message, match.start(), match.end())
+                if not found:
+                    nearby = message[match.end():match.end() + 25]
+                    half = re.match(r"\s+setengah\s+(kilo|kg)\b", nearby)
+                    if half:
+                        found = (0.5, "kg")
                 quantity = convert(found[0], found[1], material.satuan) if found and found[0] > 0 else None
                 if quantity is None:
-                    issues.append(f"Jumlah atau satuan {material.nama_bahan} belum jelas.")
+                    if found and found[0] > 0:
+                        issues.append(f"Satuan {found[1]} untuk {material.nama_bahan} tidak dapat dikonversi ke {material.satuan}; sebutkan jumlah dalam {material.satuan}.")
+                    else:
+                        issues.append(f"Jumlah atau satuan {material.nama_bahan} belum jelas.")
                 positioned.append((match.start(), make_item(request, material, quantity)))
         draft = [item for _, item in sorted(positioned, key=lambda result: result[0])]
         unmatched = unmatched_quantity_mentions(message, request.catalog)
@@ -149,12 +172,13 @@ def build_draft(request: GenerateRequest) -> GenerateResponse:
     )
 
 
-def build_draft_from_interpretation(request: GenerateRequest, interpretation: Interpretation) -> GenerateResponse:
+def build_draft_from_interpretation(request: GenerateRequest, interpretation: Interpretation,
+                                    generation_mode: str = "gemini") -> GenerateResponse:
     """Use Gemini only for extraction; validate IDs and calculate amounts locally."""
     if interpretation.out_of_scope:
         return GenerateResponse(
             outcome="out_of_scope",
-            generation_mode="gemini",
+            generation_mode=generation_mode,
             intent=None,
             assistant_message="Saya hanya membantu kebutuhan pengadaan bahan restoran.",
             draft_items=[],
@@ -191,7 +215,10 @@ def build_draft_from_interpretation(request: GenerateRequest, interpretation: In
                 raise ValueError("Gemini memilih ID bahan yang tidak diberikan")
             quantity = convert(interpreted.quantity, interpreted.unit, material.satuan) if interpreted.quantity > 0 else None
             if quantity is None:
-                issues.append(f"Jumlah atau satuan {material.nama_bahan} belum jelas.")
+                if interpreted.quantity > 0:
+                    issues.append(f"Satuan {interpreted.unit} untuk {material.nama_bahan} tidak dapat dikonversi ke {material.satuan}; sebutkan jumlah dalam {material.satuan}.")
+                else:
+                    issues.append(f"Jumlah atau satuan {material.nama_bahan} belum jelas.")
             draft.append(make_item(request, material, quantity))
 
     if len({item.id_bahan for item in draft}) != len(draft):
@@ -205,11 +232,127 @@ def build_draft_from_interpretation(request: GenerateRequest, interpretation: In
     total = sum((Decimal(str(item.estimated_cost_idr)) for item in draft), Decimal(0)) if complete_cost else None
     return GenerateResponse(
         outcome="needs_clarification" if issues else "draft_ready",
-        generation_mode="gemini",
+        generation_mode=generation_mode,
         intent="procurement_request",
         assistant_message=(" ".join(dict.fromkeys(issues)) if issues else "Periksa bahan, jumlah, toko, dan biaya sebelum mengirim.")[:1000],
         draft_items=draft,
         unmatched_mentions=unmatched,
         source_catalog_ids=list(dict.fromkeys(item.id_bahan for item in draft)),
+        total_estimated_cost_idr=float(total) if total is not None else None,
+    )
+
+
+EDIT_WORDS = re.compile(
+    r"\b(ubah|mengubah|ganti|gantikan|jadikan|jadi|tambah|tambahkan|tambahin|"
+    r"kurang|kurangi|kurangin|mengurangi|hapus|buang|hilangkan|batalkan)\b",
+    re.IGNORECASE,
+)
+DELETE_WORDS = re.compile(r"\b(hapus|buang|hilangkan|batalkan)\b", re.IGNORECASE)
+ADD_WORDS = re.compile(r"\b(tambah|tambahkan|tambahin)\b", re.IGNORECASE)
+SUBTRACT_WORDS = re.compile(r"\b(kurang|kurangi|kurangin|mengurangi)\b", re.IGNORECASE)
+
+
+def is_edit_message(message: str) -> bool:
+    """True when the message looks like a follow-up change to an existing draft."""
+    return bool(EDIT_WORDS.search(normalize(message)))
+
+
+def _alias_hit(text: str, catalog: list[CatalogItem]) -> CatalogItem | None:
+    best: tuple[int, CatalogItem] | None = None
+    for material in catalog:
+        for alias in [material.nama_bahan, *material.aliases]:
+            if re.search(rf"(?<!\w){re.escape(normalize(alias))}(?!\w)", text):
+                if best is None or len(alias) > best[0]:
+                    best = (len(alias), material)
+    return best[1] if best else None
+
+
+def _edit_quantity(text: str) -> tuple[float, str] | None:
+    match = re.search(QUANTITY, text, re.IGNORECASE)
+    if not match:
+        return None
+    return float(match.group("quantity").replace(",", ".")), match.group("unit")
+
+
+def apply_edit(
+    request: GenerateRequest, response: GenerateResponse, message: str
+) -> tuple[GenerateRequest, GenerateResponse]:
+    """Apply a follow-up change to the stored draft and recompute costs locally."""
+    if not response.draft_items:
+        raise ValueError("Belum ada draft yang bisa diubah; sebutkan menu atau bahan beserta jumlahnya.")
+    catalog = {item.id_bahan: item for item in request.catalog}
+    text = normalize(message)
+    items = list(response.draft_items)
+    material = _alias_hit(text, request.catalog)
+    amount = _edit_quantity(text)
+
+    if DELETE_WORDS.search(text):
+        if material is None and len(items) == 1:
+            material = catalog[items[0].id_bahan]
+        if material is None:
+            raise ValueError("Sebutkan bahan yang ingin dihapus.")
+        remaining = [item for item in items if item.id_bahan != material.id_bahan]
+        if len(remaining) == len(items):
+            raise ValueError(f"{material.nama_bahan} tidak ada dalam draft terakhir.")
+        items = remaining
+        change = f"{material.nama_bahan} dihapus dari draft"
+    else:
+        if material is None and len(items) == 1:
+            material = catalog[items[0].id_bahan]
+        if material is None:
+            raise ValueError("Sebutkan bahan yang ingin diubah.")
+        if amount is None:
+            raise ValueError("Sebutkan jumlah dan satuannya, misalnya 'jadi 3 kg'.")
+        quantity = convert(amount[0], amount[1], material.satuan)
+        if quantity is None:
+            raise ValueError(
+                f"Satuan {amount[1]} untuk {material.nama_bahan} tidak dapat dikonversi ke {material.satuan}."
+            )
+        position = next((index for index, item in enumerate(items) if item.id_bahan == material.id_bahan), None)
+        previous = items[position] if position is not None else None
+        if SUBTRACT_WORDS.search(text):
+            if previous is None or previous.quantity is None:
+                raise ValueError(f"{material.nama_bahan} belum ada di draft dengan jumlah yang jelas.")
+            new_quantity = Decimal(str(previous.quantity)) - quantity
+            if new_quantity <= 0:
+                items = [item for item in items if item.id_bahan != material.id_bahan]
+                change = f"{material.nama_bahan} dihapus karena jumlahnya menjadi nol"
+            else:
+                items[position] = make_item(request, material, new_quantity,
+                                            previous.source_recipe_id if previous else None)
+                change = f"{material.nama_bahan} dikurangi menjadi {float(new_quantity):g} {material.satuan}"
+        elif ADD_WORDS.search(text):
+            if previous is None:
+                items.append(make_item(request, material, quantity))
+                change = f"{material.nama_bahan} ditambahkan {float(quantity):g} {material.satuan}"
+            elif previous.quantity is None:
+                raise ValueError(f"Jumlah {material.nama_bahan} di draft belum jelas; sebutkan jumlah baru.")
+            else:
+                new_quantity = Decimal(str(previous.quantity)) + quantity
+                items[position] = make_item(request, material, new_quantity, previous.source_recipe_id)
+                change = f"{material.nama_bahan} menjadi {float(new_quantity):g} {material.satuan}"
+        else:
+            new_item = make_item(request, material, quantity, previous.source_recipe_id if previous else None)
+            if position is None:
+                items.append(new_item)
+            else:
+                items[position] = new_item
+            change = f"{material.nama_bahan} diubah menjadi {float(quantity):g} {material.satuan}"
+
+    if len({item.id_bahan for item in items}) != len(items):
+        raise ValueError("Perubahan membuat bahan yang sama muncul dua kali; periksa jumlahnya.")
+    complete_cost = bool(items) and all(item.estimated_cost_idr is not None for item in items)
+    total = sum((Decimal(str(item.estimated_cost_idr)) for item in items), Decimal(0)) if complete_cost else None
+    message_out = f"Draft diperbarui: {change}. Periksa jumlah, toko, dan biaya sebelum mengirim."
+    if not items:
+        message_out = f"Draft diperbarui: {change}. Draft sekarang kosong; sebutkan bahan dan jumlah yang masih dibutuhkan."
+    return request, GenerateResponse(
+        outcome="draft_ready" if items else "needs_clarification",
+        generation_mode="deterministic_fallback",
+        intent="procurement_request",
+        assistant_message=message_out[:1000],
+        draft_items=items,
+        unmatched_mentions=[],
+        source_catalog_ids=list(dict.fromkeys(item.id_bahan for item in items)),
         total_estimated_cost_idr=float(total) if total is not None else None,
     )
