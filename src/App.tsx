@@ -174,6 +174,11 @@ export default function App({ user, onKeluar }: Props) {
     setPesanan(d => [created, ...d])
   }
 
+  const hapusPesanan = async (id: number) => {
+    await api.deletePesanan(id)
+    setPesanan(d => d.filter(p => p.id !== id))
+  }
+
   const autoOrderLowStock = async () => {
     const created = await api.autoOrderLowStock()
     setPesanan(d => [created, ...d])
@@ -284,6 +289,7 @@ export default function App({ user, onKeluar }: Props) {
                 pesanan={pesanan}
                 onBuatPesanan={buatPesanan}
                 onAutoOrder={autoOrderLowStock}
+                onHapusPesanan={hapusPesanan}
                 onToggleItemCheck={toggleOrderItemCheck}
                 onTerimaMasuk={terimaMasuk}
               />

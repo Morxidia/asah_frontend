@@ -128,6 +128,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  deletePesanan: (id: number) =>
+    request<{ ok: boolean }>(`/api/pesanan/${id}`, {
+      method: 'DELETE',
+    }),
   autoOrderLowStock: () =>
     request<Pesanan>('/api/pesanan/auto-low-stock', {
       method: 'POST',
