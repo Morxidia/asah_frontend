@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 
 import ListRow from '../../components/ListRow/ListRow'
 import KonfirmasiBelanja from './KonfirmasiBelanja'
+import RiwayatPesanan from './RiwayatPesanan'
 
 import type { Role } from '../../auth/role'
 
@@ -17,6 +18,8 @@ import type {
 
 import '../Koki/Koki.css'
 import './Pesanan.css'
+
+const BATAS_RIWAYAT = 5
 
 type Props = {
   role: Role
@@ -72,6 +75,7 @@ export default function Pesanan({
         }]
       : []
   )
+  const [lihatRiwayat, setLihatRiwayat] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -137,6 +141,15 @@ export default function Pesanan({
       await onBuatPesanan({ tanggal, catatan, items })
       setCatatan('')
     }, 'Gagal menyimpan pesanan.')
+  }
+
+  if (lihatRiwayat) {
+    return (
+      <RiwayatPesanan
+        riwayat={pastOrders}
+        onBack={() => setLihatRiwayat(false)}
+      />
+    )
   }
 
   if (selectedOrder && bolehTerimaBarang) {
@@ -360,7 +373,7 @@ export default function Pesanan({
           <h2>Riwayat Pesanan Selesai</h2>
 
           <div className="card">
-            {pastOrders.map(p => (
+            {pastOrders.slice(0, BATAS_RIWAYAT).map(p => (
               <ListRow
                 key={p.id}
                 judul={`Pesanan #${p.id} · ${p.nama_toko}`}
@@ -371,6 +384,16 @@ export default function Pesanan({
                 tipe={p.status === 'completed' ? 'ok' : 'warn'}
               />
             ))}
+
+            {pastOrders.length > BATAS_RIWAYAT && (
+              <button
+                className="ghost"
+                style={{ width: '100%', marginTop: 12 }}
+                onClick={() => setLihatRiwayat(true)}
+              >
+                Lihat semua riwayat ({pastOrders.length})
+              </button>
+            )}
           </div>
         </>
       )}
