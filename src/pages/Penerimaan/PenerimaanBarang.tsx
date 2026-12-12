@@ -1,9 +1,9 @@
-
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 
 import ListRow from '../../components/ListRow/ListRow'
 import FlowItemsEditor from '../Koki/FlowItemsEditor'
+import RiwayatPenerimaan from './RiwayatPenerimaan'
 
 import type {
   Barang,
@@ -14,6 +14,8 @@ import type {
 } from '../../types'
 
 import '../Koki/Koki.css'
+
+const BATAS_RIWAYAT = 5
 
 type Props = {
   bahan: Barang[]
@@ -39,12 +41,13 @@ export default function PenerimaanBarang({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [sukses, setSukses] = useState('')
+  const [lihatRiwayat, setLihatRiwayat] = useState(false)
 
-  useEffect(() => {
-    if (items.length === 0 && bahan.length > 0) {
-      setItems([{ id_barang: bahan[0].id, jumlah: 1 }])
-    }
-  }, [bahan, items.length])
+  // Kalau daftar kosong tapi bahan sudah ada, tampilkan satu baris bawaan
+  const itemsAktif: FlowItemInput[] =
+    items.length === 0 && bahan.length > 0
+      ? [{ id_barang: bahan[0].id, jumlah: 1 }]
+      : items
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -58,12 +61,12 @@ export default function PenerimaanBarang({
       return
     }
 
-    if (items.length === 0) {
+    if (itemsAktif.length === 0) {
       setError('Tambahkan minimal satu barang.')
       return
     }
 
-    if (items.some(i => !i.jumlah || i.jumlah <= 0)) {
+    if (itemsAktif.some(i => !i.jumlah || i.jumlah <= 0)) {
       setError('Jumlah barang harus lebih dari 0.')
       return
     }
@@ -75,7 +78,7 @@ export default function PenerimaanBarang({
         id_toko: selectedToko,
         tanggal,
         catatan,
-        items,
+        items: itemsAktif,
       })
 
       setCatatan('')
@@ -90,6 +93,15 @@ export default function PenerimaanBarang({
     } finally {
       setBusy(false)
     }
+  }
+
+  if (lihatRiwayat) {
+    return (
+      <RiwayatPenerimaan
+        riwayat={barangMasuk}
+        onBack={() => setLihatRiwayat(false)}
+      />
+    )
   }
 
   return (
@@ -155,7 +167,7 @@ export default function PenerimaanBarang({
           <span>Daftar Barang Diterima</span>
           <FlowItemsEditor
             barang={bahan}
-            items={items}
+            items={itemsAktif}
             onChange={setItems}
           />
         </div>
@@ -177,7 +189,7 @@ export default function PenerimaanBarang({
           </div>
         )}
 
-        {barangMasuk.map(m => (
+        {barangMasuk.slice(0, BATAS_RIWAYAT).map(m => (
           <ListRow
             key={m.id}
             judul={`Penerimaan #${m.id} · ${m.nama_toko}`}
@@ -188,6 +200,17 @@ export default function PenerimaanBarang({
             tipe="ok"
           />
         ))}
+
+        {barangMasuk.length > BATAS_RIWAYAT && (
+          <button
+            type="button"
+            className="ghost"
+            style={{ width: '100%', marginTop: 12 }}
+            onClick={() => setLihatRiwayat(true)}
+          >
+            Lihat semua riwayat ({barangMasuk.length})
+          </button>
+        )}
       </div>
     </>
   )
