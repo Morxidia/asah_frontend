@@ -25,6 +25,7 @@ type Props = {
   pesanan: PesananTipe[]
   onBuatPesanan: (p: PesananBaru) => Promise<void>
   onAutoOrder: () => Promise<void>
+  onHapusPesanan: (id: number) => Promise<void>
   onToggleItemCheck: (idPesanan: number, idBarang: number) => Promise<void>
   onTerimaMasuk: (m: BarangMasukBaru) => Promise<void>
 }
@@ -38,11 +39,23 @@ export default function Pesanan({
   pesanan,
   onBuatPesanan,
   onAutoOrder,
+  onHapusPesanan,
   onToggleItemCheck,
   onTerimaMasuk,
 }: Props) {
   const bolehBuatPesanan =
     role === 'KOKI' || role === 'MANAJEMEN'
+
+  const bolehHapusPesanan =
+    role === 'KOKI' || role === 'MANAJEMEN'
+
+  const hapus = (id: number) => {
+    if (!window.confirm(`Hapus Pesanan #${id}? Tindakan ini tidak bisa dibatalkan.`)) {
+      return
+    }
+
+    void run(() => onHapusPesanan(id), 'Gagal menghapus pesanan')
+  }
 
   const bolehTerimaBarang =
     role === 'LOGISTIK' || role === 'MANAJEMEN'
@@ -327,6 +340,15 @@ export default function Pesanan({
                 onClick={() => setConfirmOrderId(p.id)}
               >
                 Buka Penerimaan
+              </button>
+            )}
+            {bolehHapusPesanan && (
+              <button
+                className="ghost"
+                disabled={busy}
+                onClick={() => hapus(p.id)}
+              >
+                Hapus
               </button>
             )}
           </ListRow>
