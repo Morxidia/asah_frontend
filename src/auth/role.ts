@@ -24,6 +24,7 @@ export const MENU_ROLE: Record<Role, readonly Tab[]> = {
     'penerimaan',
     'checklist',
     'supplier',
+    'analitik',
   ],
 }
 

@@ -27,6 +27,8 @@ import type {
   Tema,
 } from './types'
 
+const ANALITIK_URL = import.meta.env.VITE_ANALYTICS_URL as string | undefined
+
 const judul: Record<Tab, string> = {
   dashboard: 'Dashboard',
   koki: 'Stok Harian',
@@ -34,6 +36,7 @@ const judul: Record<Tab, string> = {
   checklist: 'Checklist',
   penerimaan: 'Penerimaan Barang',
   supplier: 'Master Bahan & Toko',
+  analitik: 'Analitik Belanja',
 }
 
 const bacaTema = (): Tema => {
@@ -264,6 +267,21 @@ export default function App({ user, onKeluar }: Props) {
                 barangDigunakan={barangDigunakan}
                 cek={cek}
               />
+            )}
+            {tab === 'analitik' && user.role === 'MANAJEMEN' && (
+              <div className="card">
+                <p>
+                  Analisis pengeluaran, pemenuhan, pasokan supplier, dan prakiraan permintaan ada di dashboard
+                  Streamlit tim Data Science. Data di dashboard itu masih simulasi sampai data nyata Sultaf masuk.
+                </p>
+                {ANALITIK_URL ? (
+                  <button onClick={() => window.open(ANALITIK_URL, '_blank', 'noopener,noreferrer')}>
+                    Buka dashboard analitik
+                  </button>
+                ) : (
+                  <p style={{ color: 'var(--mut)' }}>Alamat dashboard analitik belum diatur (VITE_ANALYTICS_URL).</p>
+                )}
+              </div>
             )}
             {tab === 'koki' &&
               (user.role === 'KOKI' || user.role === 'MANAJEMEN') && (

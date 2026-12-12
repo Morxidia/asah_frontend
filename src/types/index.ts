@@ -5,6 +5,7 @@ export type Tab =
   | 'penerimaan'
   | 'checklist'
   | 'supplier'
+  | 'analitik'
 export type Tema = 'terang' | 'gelap'
 
 export type Toko = {
