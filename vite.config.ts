@@ -10,7 +10,10 @@ export default defineConfig({
   ],
   server: {
     proxy: {
-      '/api': 'http://localhost:3010',
+      '/api': {
+        target: 'https://sultaf.farizefanya.my.id',
+        changeOrigin: true,
+      },
     },
   },
 })
