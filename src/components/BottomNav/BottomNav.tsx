@@ -82,6 +82,18 @@ const menu: { id: Tab; ikon: ReactNode; label: string }[] = [
     ),
   },
   {
+    id: 'prakiraan',
+    label: 'Prakiraan',
+    ikon: (
+      <Ikon>
+        <path d="M4 19V9" />
+        <path d="M10 19V5" />
+        <path d="M16 19v-7" />
+        <path d="M22 19V8" />
+      </Ikon>
+    ),
+  },
+  {
     id: 'analitik',
     label: 'Analitik',
     ikon: (

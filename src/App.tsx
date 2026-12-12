@@ -9,6 +9,7 @@ import Koki from './pages/Koki/Koki'
 import PesananPage from './pages/Pesanan/Pesanan'
 import Checklist from './pages/Checklist/Checklist'
 import Supplier from './pages/Supplier/Supplier'
+import Prakiraan from './pages/Prakiraan/Prakiraan'
 import ChatBot from './components/ChatBot/ChatBox'
 import { api, type AuthUser } from './services/api'
 import type {
@@ -37,6 +38,7 @@ const judul: Record<Tab, string> = {
   penerimaan: 'Penerimaan Barang',
   supplier: 'Master Bahan & Toko',
   analitik: 'Analitik Belanja',
+  prakiraan: 'Prakiraan Belanja',
 }
 
 const bacaTema = (): Tema => {
@@ -268,6 +270,7 @@ export default function App({ user, onKeluar }: Props) {
                 cek={cek}
               />
             )}
+            {tab === 'prakiraan' && user.role === 'MANAJEMEN' && <Prakiraan />}
             {tab === 'analitik' && user.role === 'MANAJEMEN' && (
               <div className="card">
                 <p>
