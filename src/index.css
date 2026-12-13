@@ -1,39 +1,47 @@
-/* Tema, reset, dan gaya yang dipakai bersama (.card, tombol, judul) */
+/* Tema, reset, dan gaya yang dipakai bersama (.card, tombol, judul, input) */
 
 /* Tema terang (bawaan) */
 :root {
   color-scheme: light;
-  --bg: #f6f4ef;
+  --bg: #f4f3ef;
   --card: #fff;
-  --ink: #1f2a37;
-  --mut: #6b7280;
-  --line: #e5e1d8;
-  --pri: #1d4f7a;
-  --pri2: #e6eff7;
-  --ok: #2f8f5b;
-  --okb: #e3f4ea;
-  --warn: #c27a10;
+  --field: #fff;
+  --ink: #1d2621;
+  --mut: #66706a;
+  --line: #e4e1d9;
+  --top: #345b44; /* bar hijau paling atas */
+  --pri: #345b44; /* latar tombol utama */
+  --pri-t: #345b44; /* teks/ikon hijau di atas permukaan */
+  --pri2: #dfe7e1; /* tombol sekunder / item aktif */
+  --ok: #2f6b49;
+  --okb: #e1f0e6;
+  --warn: #9a5b0a;
   --warnb: #fdf1dc;
-  --bad: #c0392b;
+  --bad: #b3382c;
   --badb: #fbe6e3;
+  --focus: #8a5a12;
 }
 
 /* Tema gelap, dipilih lewat tombol tema (<html data-tema="gelap">) */
 :root[data-tema='gelap'] {
   color-scheme: dark;
-  --bg: #14181d;
-  --card: #1d232b;
-  --ink: #eef1f4;
-  --mut: #9aa4b0;
-  --line: #2c343e;
-  --pri: #7db4e3;
-  --pri2: #1f3347;
-  --ok: #5fcf93;
-  --okb: #173324;
+  --bg: #121815;
+  --card: #1a221e;
+  --field: #121815;
+  --ink: #eaf0ec;
+  --mut: #9aa8a0;
+  --line: #2a352f;
+  --top: #2b4a39;
+  --pri: #3f7456;
+  --pri-t: #8fd0aa;
+  --pri2: #26362d;
+  --ok: #7fd3a0;
+  --okb: #183425;
   --warn: #f0b24d;
   --warnb: #3a2d12;
   --bad: #f08074;
   --badb: #3d1f1b;
+  --focus: #f0b24d;
 }
 
 * {
@@ -55,30 +63,52 @@ body {
 }
 
 h2 {
-  font-size: 15px;
-  margin: 18px 0 8px;
+  font-size: 16px;
+  margin: 20px 0 8px;
 }
 
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 14px;
+  border-radius: 12px;
+  padding: 14px 16px;
 }
 
 button {
   font: inherit;
   border: 0;
-  border-radius: 10px;
-  padding: 8px 12px;
+  border-radius: 8px;
+  padding: 8px 14px;
   background: var(--pri);
   color: #fff;
   font-weight: 600;
   cursor: pointer;
-  min-height: 40px;
+  min-height: 42px;
 }
 
 button.ghost {
   background: var(--pri2);
-  color: var(--pri);
+  color: var(--pri-t);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+input,
+select {
+  font: inherit;
+  color: var(--ink);
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -1px;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }

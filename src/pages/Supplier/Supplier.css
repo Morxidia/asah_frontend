@@ -19,3 +19,12 @@
   padding: 10px 0;
   color: var(--mut);
 }
+.sup-cari {
+  min-height: 44px;
+  border-radius: 8px;
+  background: var(--field);
+}
+
+.sup-bar button {
+  flex: none;
+}

@@ -2,30 +2,36 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  margin: 4px 0 12px;
+  margin: 0 0 12px;
 }
 
 .koki-subtabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
   margin: 0 0 12px;
 }
 
+.koki-subtabs.tiga {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .koki-tabs button,
 .koki-subtabs button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 8px;
-  font-size: 13px;
+  font-size: 14px;
   background: var(--card);
-  color: var(--mut);
+  color: var(--ink);
   border: 1px solid var(--line);
+  font-weight: 500;
 }
 
 .koki-tabs button.act,
 .koki-subtabs button.act {
   background: var(--pri);
   color: #fff;
+  font-weight: 600;
   border-color: var(--pri);
 }
 
@@ -109,7 +115,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mut);
 }
 
@@ -117,9 +123,9 @@
 .flow-field select {
   width: 100%;
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -140,9 +146,9 @@
 .flow-item-row select {
   flex: 1;
   padding: 9px 10px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -151,9 +157,9 @@
 .flow-item-row input {
   width: 84px;
   padding: 9px 10px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -185,5 +191,108 @@
 @media (min-width: 768px) {
   .flow-grid {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+
+/* Baris tombol aksi di bawah tab (Catat pemakaian / Tambah bahan) */
+.koki-aksi {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.koki-aksi button {
+  flex: 1;
+}
+
+.notif-ok {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--ok);
+  background: var(--okb);
+  color: var(--ok);
+  font-size: 14px;
+}
+
+.flow-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.flow-unit {
+  flex: none;
+  color: var(--mut);
+  font-size: 14px;
+}
+
+.flow-avail {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.flow-form h3 {
+  font-size: 16px;
+}
+
+.flow-item-row select,
+.flow-item-row input,
+.flow-field input,
+.flow-field select {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.riwayat-cari {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+@media (min-width: 768px) {
+  .koki-subtabs {
+    max-width: 380px;
+  }
+
+  .koki-subtabs.tiga {
+    max-width: 540px;
+  }
+
+  .koki-aksi.kecil {
+    justify-content: flex-start;
+  }
+
+  .koki-aksi.kecil button {
+    flex: none;
+    min-height: 40px;
+    padding: 4px 16px;
+  }
+
+  /* Tanggal & catatan berdampingan di formulir */
+  .flow-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+  }
+
+  .flow-form > * {
+    grid-column: 1 / -1;
+  }
+
+  .flow-form > label.flow-field:nth-of-type(-n + 2):not(:only-of-type) {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .flow-form > .flow-add-line {
+    justify-self: start;
+    min-height: 40px;
   }
 }

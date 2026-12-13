@@ -1,4 +1,3 @@
-/* Tombol bulat mengambang (HP: di atas menu bawah) */
 .cb-fab {
   position: fixed;
   right: 16px;
@@ -19,7 +18,6 @@
   height: 26px;
 }
 
-/* Panel: HP = penuh layar */
 .cb-panel {
   position: fixed;
   top: 0;
@@ -64,7 +62,7 @@
   height: 36px;
   border-radius: 50%;
   background: var(--pri2);
-  color: var(--pri);
+  color: var(--pri-t);
   display: grid;
   place-items: center;
 }
@@ -91,7 +89,6 @@
   height: 20px;
 }
 
-/* Daftar pesan */
 .cb-daftar {
   flex: 1;
   overflow-y: auto;
@@ -125,7 +122,6 @@
   border-bottom-left-radius: 4px;
 }
 
-/* Indikator mengetik */
 .cb-ketik {
   display: flex;
   gap: 4px;
@@ -167,7 +163,6 @@
   }
 }
 
-/* Kolom ketik */
 .cb-form {
   display: flex;
   gap: 8px;
@@ -185,7 +180,7 @@
   background: var(--bg);
   color: var(--ink);
   font: inherit;
-  font-size: 16px; /* 16px mencegah layar zoom sendiri di iPhone */
+  font-size: 16px;
 }
 
 .cb-kirim {
@@ -207,13 +202,6 @@
 .cb-kirim:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-/* Tema gelap: warna --pri terang, jadi teks di atasnya dibuat gelap agar terbaca */
-:root[data-tema='gelap'] .cb-fab,
-:root[data-tema='gelap'] .cb-kirim,
-:root[data-tema='gelap'] .cb-pesan.user {
-  color: #0b1620;
 }
 
 @media (min-width: 768px) {

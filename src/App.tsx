@@ -31,9 +31,15 @@ const judul: Record<Tab, string> = {
   dashboard: 'Dashboard',
   koki: 'Stok Harian',
   pesanan: 'Pesanan & Belanja',
-  checklist: 'Checklist',
+  checklist: 'Checklist Penerimaan Barang',
   penerimaan: 'Penerimaan Barang',
-  supplier: 'Master Bahan & Toko',
+  supplier: 'Bahan & Toko',
+}
+
+const namaRole: Record<AuthUser['role'], string> = {
+  KOKI: 'Koki',
+  LOGISTIK: 'Logistik',
+  MANAJEMEN: 'Manajemen',
 }
 
 const bacaTema = (): Tema => {
@@ -234,15 +240,15 @@ export default function App({ user, onKeluar }: Props) {
   return (
     <div className="app">
       <header>
-        <div>
-          <small>Sultaf Restaurant · Inventory Flow System</small>
-          <h1>{judul[tab]}</h1>
+        <div className="info">
+          <span className="resto">Sultaf Restaurant</span>
+          <small>{namaRole[user.role]}</small>
         </div>
-          <div className="header-aksi">
-          <span className="header-user">{user.nama} · {user.role}</span>
+        <div className="header-aksi">
           <ThemeToggle tema={tema} onUbah={setTema} />
           <button className="ghost" onClick={onKeluar}>Keluar</button>
         </div>
+        <h1 className="judul">{judul[tab]}</h1>
       </header>
 
       <main>
@@ -263,6 +269,7 @@ export default function App({ user, onKeluar }: Props) {
                 barangMasuk={barangMasuk}
                 barangDigunakan={barangDigunakan}
                 cek={cek}
+                onBuka={pilihTab}
               />
             )}
             {tab === 'koki' &&

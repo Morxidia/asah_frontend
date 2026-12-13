@@ -64,9 +64,10 @@
   flex: 1;
   min-width: 0;
   padding: 11px 14px;
-  border-radius: 12px;
+  border-radius: 8px;
+  min-height: 44px;
   border: 1px solid var(--line);
-  background: var(--card);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
 }
@@ -79,4 +80,35 @@
   color: var(--bad);
   font-size: 13px;
   margin-top: 8px;
+}
+.cek-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.cek-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--mut);
+}
+
+.cek-bar {
+  height: 10px;
+}
+
+.cek-bar i {
+  background: var(--pri);
+}
+
+.cek-box {
+  border-radius: 6px;
+}
+
+.cek-box.on {
+  background: var(--pri);
+  border-color: var(--pri);
 }

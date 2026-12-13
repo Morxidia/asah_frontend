@@ -92,14 +92,9 @@ export default function Checklist({
           <i style={{ width: `${persen}%` }} />
         </div>
 
-        <div style={{ marginTop: 8, color: 'var(--mut)', fontSize: 13 }}>
-          Progres checklist penerimaan barang: {persen}%
-        </div>
       </div>
 
-      <h2>Checklist Penerimaan Barang</h2>
-
-      <div className="card">
+      <div className="card" style={{ marginTop: 12 }}>
         {cek.length === 0 && (
           <div className="cek-kosong">
             Belum ada item checklist.
@@ -136,10 +131,9 @@ export default function Checklist({
 
       {bolehKelola && (
         <>
-          <h2>Tambah Item Checklist</h2>
-
           <form className="card cek-form" onSubmit={tambah}>
-            <div className="cek-baris">
+            <label className="cek-label">
+              Item baru
               <input
                 className="cek-input"
                 value={teks}
@@ -147,11 +141,11 @@ export default function Checklist({
                 placeholder="Contoh: Cek kemasan telur tidak pecah"
                 disabled={busy}
               />
+            </label>
 
-              <button type="submit" disabled={busy}>
-                {busy ? 'Menyimpan…' : 'Tambah'}
-              </button>
-            </div>
+            <button type="submit" className="ghost" disabled={busy}>
+              {busy ? 'Menyimpan…' : 'Tambah item'}
+            </button>
 
             {error && (
               <div className="cek-error">{error}</div>
@@ -166,7 +160,7 @@ export default function Checklist({
 
       {!bolehKelola && (
         <p className="koki-hint">
-          Mode lihat saja. Pengubahan checklist hanya dapat dilakukan oleh LOGISTIK.
+          Hanya Logistik yang bisa mengubah checklist.
         </p>
       )}
     </>

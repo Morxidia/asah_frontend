@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -18,12 +18,12 @@
 .listrow-teks small {
   display: block;
   color: var(--mut);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .listrow-tag {
-  font-size: 11px;
-  padding: 3px 8px;
+  font-size: 12px;
+  padding: 3px 10px;
   border-radius: 99px;
   font-weight: 600;
   white-space: nowrap;
@@ -50,4 +50,7 @@
 
 .listrow.klik:active {
   opacity: 0.7;
+}
+.listrow-teks small {
+  white-space: pre-line;
 }

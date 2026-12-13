@@ -1,4 +1,5 @@
 import type { Barang, FlowItemInput } from '../../types'
+import { qty } from '../../utils/Format'
 
 type Props = {
   barang: Barang[]
@@ -28,14 +29,15 @@ export default function FlowItemsEditor({ barang, items, onChange, showAvailable
       {items.map((item, idx) => {
         const selected = barang.find(b => b.id === item.id_barang)
         return (
-          <div className="flow-item-row" key={`${idx}-${item.id_barang}`}>
+          <div className="flow-item" key={`${idx}-${item.id_barang}`}>
+          <div className="flow-item-row">
             <select
               value={item.id_barang}
               onChange={e => updateRow(idx, { id_barang: Number(e.target.value) })}
             >
               {barang.map(b => (
                 <option key={b.id} value={b.id}>
-                  {b.nama} ({showAvailable ? `stok ${b.stock} ` : ''}{b.satuan})
+                  {b.nama}
                 </option>
               ))}
             </select>
@@ -48,6 +50,7 @@ export default function FlowItemsEditor({ barang, items, onChange, showAvailable
               onChange={e => updateRow(idx, { jumlah: Number(e.target.value) })}
               aria-label={`Jumlah ${selected?.nama ?? 'barang'}`}
             />
+            <span className="flow-unit">{selected?.satuan}</span>
             {items.length > 1 && (
               <button
                 type="button"
@@ -59,10 +62,14 @@ export default function FlowItemsEditor({ barang, items, onChange, showAvailable
               </button>
             )}
           </div>
+          {showAvailable && selected && (
+            <small className="flow-avail">Tersedia {qty(selected.stock, selected.satuan)}</small>
+          )}
+          </div>
         )
       })}
       <button type="button" className="ghost flow-add-line" onClick={addRow}>
-        + Tambah baris barang
+        Tambah baris barang
       </button>
     </div>
   )

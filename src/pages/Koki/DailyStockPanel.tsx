@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 
 import ListRow from '../../components/ListRow/ListRow'
 import BahanForm from '../../components/BahanForm/BahanForm'
+import StokRow from '../../components/StokRow/StokRow'
+import { qty, statusStok, tgl } from '../../utils/Format'
 import FlowItemsEditor from './FlowItemsEditor'
 
 import type {
@@ -57,6 +59,7 @@ export default function DailyStockPanel({
 }: Props) {
   const [sub, setSub] = useState<DailyTab>('stok')
   const [formBarang, setFormBarang] = useState(false)
+  const [sukses, setSukses] = useState('')
 
   const [masukTokoId, setMasukTokoId] = useState<number>(
     suppliers[0]?.id ?? 0
@@ -125,6 +128,7 @@ export default function DailyStockPanel({
     }
 
     onError('')
+    setSukses('')
     onBusy(true)
 
     try {
@@ -136,6 +140,7 @@ export default function DailyStockPanel({
       })
 
       setMasukCatatan('')
+      setSukses('Barang masuk tersimpan. Stok sudah ditambah.')
     } catch (err) {
       onError(
         err instanceof Error
@@ -150,6 +155,7 @@ export default function DailyStockPanel({
   const submitPakai = async (e: FormEvent) => {
     e.preventDefault()
     onError('')
+    setSukses('')
     onBusy(true)
 
     try {
@@ -160,6 +166,7 @@ export default function DailyStockPanel({
       })
 
       setPakaiCatatan('')
+      setSukses('Pemakaian tersimpan. Stok sudah dikurangi.')
     } catch (err) {
       onError(
         err instanceof Error
@@ -188,13 +195,13 @@ export default function DailyStockPanel({
   return (
     <>
       <div
-        className="koki-subtabs"
+        className={`koki-subtabs${role === 'MANAJEMEN' ? ' tiga' : ''}`}
         role="tablist"
         aria-label="Stok harian"
       >
         <button
           className={sub === 'stok' ? 'act' : ''}
-          onClick={() => setSub('stok')}
+          onClick={() => { setSub('stok'); setSukses('') }}
         >
           Stok Gudang
         </button>
@@ -202,59 +209,80 @@ export default function DailyStockPanel({
         {role === 'MANAJEMEN' && (
           <button
             className={sub === 'masuk' ? 'act' : ''}
-            onClick={() => setSub('masuk')}
+            onClick={() => { setSub('masuk'); setSukses('') }}
           >
-            Stok Masuk (+)
+            Barang Masuk
           </button>
         )}
 
         <button
           className={sub === 'dipakai' ? 'act' : ''}
-          onClick={() => setSub('dipakai')}
+          onClick={() => { setSub('dipakai'); setSukses('') }}
         >
-          Dipakai (-)
+          Dipakai
         </button>
       </div>
 
+      {sukses && (
+        <div className="notif-ok" role="status">
+          {sukses}
+        </div>
+      )}
+
       {sub === 'stok' && (
         <>
-          <div className="koki-bar">
-            <p className="koki-hint">
-              Pantau stok gudang harian dan buat pesanan saat menipis.
-            </p>
+          <div className="koki-aksi kecil">
+            <button onClick={() => { setSub('dipakai'); setSukses('') }}>
+              Catat pemakaian
+            </button>
 
             {role === 'MANAJEMEN' && (
-              <button onClick={() => setFormBarang(true)}>
-                + Tambah
+              <button className="ghost" onClick={() => setFormBarang(true)}>
+                Tambah bahan
               </button>
             )}
           </div>
 
           <div className="card">
+            <div className="stok-head" aria-hidden="true">
+              <span>Bahan</span>
+              <span>Tersedia</span>
+              <span>Minimum</span>
+              <span>Status</span>
+              <span />
+            </div>
+
+            {bahan.length === 0 && (
+              <div className="flow-kosong">Belum ada bahan.</div>
+            )}
+
             {bahan.map(b => {
-              const menipis = b.stock <= b.min_stok
+              const status = statusStok(b.stock, b.min_stok)
+              const menipis = status.tipe !== 'ok'
               const sudahDipesan = pendingBarangIds.has(b.id)
               const tokoNama =
                 b.toko.map(t => t.nama).join(', ') || 'Belum ada toko'
+              const kurang = Math.max(Math.ceil(b.min_stok - b.stock), 1)
 
               return (
-                <ListRow
+                <StokRow
                   key={b.id}
-                  judul={b.nama}
-                  sub={`${tokoNama} · ${b.stock}/${b.min_stok} ${b.satuan}`}
-                  tag={menipis ? 'Menipis' : 'Aman'}
-                  tipe={menipis ? 'bad' : 'ok'}
+                  nama={b.nama}
+                  toko={tokoNama}
+                  tersedia={qty(b.stock, b.satuan)}
+                  minimum={qty(b.min_stok, b.satuan)}
+                  status={status}
                 >
                   {menipis && (
                     <button
-                      className={sudahDipesan ? 'ghost' : ''}
+                      className={sudahDipesan ? 'outline' : 'ghost'}
                       disabled={sudahDipesan || busy}
                       onClick={() => quickOrder(b)}
                     >
-                      {sudahDipesan ? 'Dipesan ✓' : 'Pesan'}
+                      {sudahDipesan ? 'Sudah dipesan' : `Pesan ${qty(kurang, b.satuan)}`}
                     </button>
                   )}
-                </ListRow>
+                </StokRow>
               )
             })}
           </div>
@@ -264,11 +292,11 @@ export default function DailyStockPanel({
       {sub === 'masuk' && role === 'MANAJEMEN' && (
         <>
           <form className="card flow-form" onSubmit={submitMasuk}>
-            <h3>Catat Barang Masuk Langsung (+ Stok)</h3>
+            <h3>Catat barang masuk</h3>
 
             <div className="flow-grid">
               <label className="flow-field">
-                Toko / Supplier
+                Toko
                 <select
                   value={masukTokoId || suppliers[0]?.id || ''}
                   onChange={e => setMasukTokoId(Number(e.target.value))}
@@ -292,16 +320,16 @@ export default function DailyStockPanel({
             </div>
 
             <label className="flow-field">
-              Catatan
+              Catatan (opsional)
               <input
                 value={masukCatatan}
                 onChange={e => setMasukCatatan(e.target.value)}
-                placeholder="Contoh: Pengiriman langsung"
+                placeholder="Contoh: Kiriman pagi"
               />
             </label>
 
             <div className="flow-field">
-              <span>List Barang Masuk</span>
+              <span>Barang masuk</span>
               <FlowItemsEditor
                 barang={bahan}
                 items={masukItems}
@@ -313,11 +341,11 @@ export default function DailyStockPanel({
               type="submit"
               disabled={busy || bahan.length === 0}
             >
-              {busy ? 'Menyimpan…' : 'Catat Barang Masuk'}
+              {busy ? 'Menyimpan…' : 'Simpan barang masuk'}
             </button>
           </form>
 
-          <h2>Riwayat Barang Masuk</h2>
+          <h2>Riwayat barang masuk</h2>
 
           <div className="card">
             {barangMasuk.length === 0 && (
@@ -329,8 +357,8 @@ export default function DailyStockPanel({
             {barangMasuk.map(m => (
               <ListRow
                 key={m.id}
-                judul={`Masuk #${m.id} · ${m.nama_toko}${m.id_pesanan ? ` (Pesanan #${m.id_pesanan})` : ''}`}
-                sub={`${m.tanggal} · ${m.items.map(i => `${i.nama_barang} (+${i.jumlah} ${i.satuan})`).join(', ')}`}
+                judul={`Diterima dari ${m.nama_toko}`}
+                sub={`${tgl(m.tanggal)} · ${m.items.map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`).join(', ')}`}
                 tag="Masuk"
                 tipe="ok"
               />
@@ -342,7 +370,7 @@ export default function DailyStockPanel({
       {sub === 'dipakai' && (
         <>
           <form className="card flow-form" onSubmit={submitPakai}>
-            <h3>Catat Pemakaian Dapur Harian (- Stok)</h3>
+            <h3>Catat pemakaian</h3>
 
             <div className="flow-grid">
               <label className="flow-field">
@@ -355,7 +383,7 @@ export default function DailyStockPanel({
               </label>
 
               <label className="flow-field">
-                Catatan
+                Catatan (opsional)
                 <input
                   value={pakaiCatatan}
                   onChange={e => setPakaiCatatan(e.target.value)}
@@ -365,7 +393,7 @@ export default function DailyStockPanel({
             </div>
 
             <div className="flow-field">
-              <span>List Barang Diambil / Digunakan</span>
+              <span>Barang yang dipakai</span>
               <FlowItemsEditor
                 barang={bahan}
                 items={pakaiItems}
@@ -378,26 +406,24 @@ export default function DailyStockPanel({
               type="submit"
               disabled={busy || bahan.length === 0}
             >
-              {busy ? 'Menyimpan…' : 'Catat Pemakaian'}
+              {busy ? 'Menyimpan…' : 'Simpan pemakaian'}
             </button>
           </form>
 
-          <h2>Riwayat Dapur Harian</h2>
+          <h2>Riwayat pemakaian</h2>
 
           <div className="card">
             {barangDigunakan.length === 0 && (
               <div className="flow-kosong">
-                Belum ada catatan dapur.
+                Belum ada catatan pemakaian.
               </div>
             )}
 
             {barangDigunakan.map(d => (
               <ListRow
                 key={d.id}
-                judul={`Dapur #${d.id} · ${d.tanggal}`}
-                sub={`${d.catatan ? `${d.catatan} · ` : ''}${d.items.map(i => `${i.nama_barang} (-${i.jumlah} ${i.satuan})`).join(', ')}`}
-                tag="Keluar"
-                tipe="warn"
+                judul={tgl(d.tanggal)}
+                sub={`${d.catatan ? `${d.catatan} · ` : ''}${d.items.map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`).join(', ')}`}
               />
             ))}
           </div>

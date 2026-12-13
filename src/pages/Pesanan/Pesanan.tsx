@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import ListRow from '../../components/ListRow/ListRow'
 import KonfirmasiBelanja from './KonfirmasiBelanja'
 import RiwayatPesanan from './RiwayatPesanan'
+import { qty, tgl } from '../../utils/Format'
 
 import type { Role } from '../../auth/role'
 
@@ -75,9 +76,11 @@ export default function Pesanan({
         }]
       : []
   )
-  const [lihatRiwayat, setLihatRiwayat] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [formBuka, setFormBuka] = useState(false)
+  const [lihatRiwayat, setLihatRiwayat] = useState(false)
+  const [sukses, setSukses] = useState('')
 
   const activeOrders = pesanan.filter(
     p => p.status === 'ordered' || p.status === 'draft'
@@ -137,9 +140,12 @@ export default function Pesanan({
       return
     }
 
+    setSukses('')
     void run(async () => {
       await onBuatPesanan({ tanggal, catatan, items })
       setCatatan('')
+      setFormBuka(false)
+      setSukses('Pesanan tersimpan.')
     }, 'Gagal menyimpan pesanan.')
   }
 
@@ -175,22 +181,45 @@ export default function Pesanan({
     )
   }
 
+  const ringkas = (p: PesananTipe) =>
+    p.items.map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`).join(', ')
+
+  const jumlahToko = (p: PesananTipe) =>
+    new Set(p.items.map(i => i.id_toko ?? p.id_toko)).size
+
   return (
     <>
+      {sukses && (
+        <div className="notif-ok" role="status">
+          {sukses}
+        </div>
+      )}
+
       {bolehBuatPesanan && (
         <>
-          <div className="ord-bar">
-            <p>
-              Buat pesanan belanja (bisa campur beberapa toko dalam 1 pesanan).
-            </p>
-
+          <div className="koki-aksi">
             <button
               disabled={busy}
-              onClick={() =>
-                void run(onAutoOrder, 'Gagal buat pesanan otomatis.')
-              }
+              onClick={() => {
+                setSukses('')
+                setFormBuka(v => !v)
+              }}
             >
-              + Dari Stok Menipis
+              Buat pesanan
+            </button>
+
+            <button
+              className="ghost"
+              disabled={busy}
+              onClick={() => {
+                setSukses('')
+                void run(async () => {
+                  await onAutoOrder()
+                  setSukses('Pesanan dari stok menipis tersimpan.')
+                }, 'Gagal buat pesanan otomatis.')
+              }}
+            >
+              Buat dari stok menipis
             </button>
           </div>
 
@@ -200,10 +229,10 @@ export default function Pesanan({
             </div>
           )}
 
-          <form className="card flow-form" onSubmit={submitPesanan}>
-            <h3>Buat Pesanan Baru</h3>
+          {formBuka && (
+            <form className="card flow-form" onSubmit={submitPesanan}>
+              <h3>Pesanan baru</h3>
 
-            <div className="flow-grid">
               <label className="flow-field">
                 Tanggal
                 <input
@@ -214,123 +243,128 @@ export default function Pesanan({
               </label>
 
               <label className="flow-field">
-                Catatan
+                Catatan (opsional)
                 <input
                   value={catatan}
                   onChange={e => setCatatan(e.target.value)}
                   placeholder="Contoh: Belanja pagi"
                 />
               </label>
-            </div>
 
-            <div className="flow-field">
-              <span>Barang &amp; Toko Tujuan</span>
+              {items.map((it, idx) => {
+                const terpilih = bahan.find(b => b.id === it.id_barang)
 
-              <div className="flow-items">
-                {items.map((it, idx) => (
-                  <div
-                    className="ord-row"
-                    key={`${idx}-${it.id_barang}`}
-                  >
-                    <select
-                      value={it.id_barang}
-                      onChange={e => {
-                        const idBarang = Number(e.target.value)
-                        const b = bahan.find(x => x.id === idBarang)
+                return (
+                  <fieldset className="ord-baris" key={`${idx}-${it.id_barang}`}>
+                    <legend>Barang {idx + 1}</legend>
 
-                        updateRow(idx, {
-                          id_barang: idBarang,
-                          id_toko:
-                            b?.toko[0]?.id ??
-                            it.id_toko ??
-                            suppliers[0]?.id ??
-                            null,
-                        })
-                      }}
-                    >
-                      {bahan.map(b => (
-                        <option key={b.id} value={b.id}>
-                          {b.nama} ({b.satuan})
-                        </option>
-                      ))}
-                    </select>
+                    <label className="flow-field">
+                      Nama barang
+                      <select
+                        value={it.id_barang}
+                        onChange={e => {
+                          const idBarang = Number(e.target.value)
+                          const b = bahan.find(x => x.id === idBarang)
 
-                    <select
-                      value={it.id_toko ?? ''}
-                      onChange={e =>
-                        updateRow(idx, {
-                          id_toko: e.target.value
-                            ? Number(e.target.value)
-                            : null,
-                        })
-                      }
-                    >
-                      {suppliers.map(s => (
-                        <option key={s.id} value={s.id}>
-                          {s.nama}
-                        </option>
-                      ))}
-                    </select>
+                          updateRow(idx, {
+                            id_barang: idBarang,
+                            id_toko:
+                              b?.toko[0]?.id ??
+                              it.id_toko ??
+                              suppliers[0]?.id ??
+                              null,
+                          })
+                        }}
+                      >
+                        {bahan.map(b => (
+                          <option key={b.id} value={b.id}>
+                            {b.nama}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
 
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0.01"
-                      step="any"
-                      value={it.jumlah}
-                      onChange={e =>
-                        updateRow(idx, { jumlah: Number(e.target.value) })
-                      }
-                    />
+                    <label className="flow-field">
+                      Toko tujuan
+                      <select
+                        value={it.id_toko ?? ''}
+                        onChange={e =>
+                          updateRow(idx, {
+                            id_toko: e.target.value
+                              ? Number(e.target.value)
+                              : null,
+                          })
+                        }
+                      >
+                        {suppliers.map(sp => (
+                          <option key={sp.id} value={sp.id}>
+                            {sp.nama}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="flow-field">
+                      Jumlah{terpilih ? ` (${terpilih.satuan})` : ''}
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0.01"
+                        step="any"
+                        value={it.jumlah}
+                        onChange={e =>
+                          updateRow(idx, { jumlah: Number(e.target.value) })
+                        }
+                      />
+                    </label>
 
                     {items.length > 1 && (
                       <button
                         type="button"
-                        className="ghost flow-del"
+                        className="ghost flow-add-line"
                         onClick={() =>
-                          setItems(prev =>
-                            prev.filter((_, i) => i !== idx)
-                          )
+                          setItems(prev => prev.filter((_, i) => i !== idx))
                         }
-                        aria-label="Hapus baris"
                       >
-                        ×
+                        Hapus barang
                       </button>
                     )}
-                  </div>
-                ))}
+                  </fieldset>
+                )
+              })}
 
+              <button
+                type="button"
+                className="ghost flow-add-line"
+                onClick={addRow}
+              >
+                Tambah barang lain
+              </button>
+
+              <div className="ord-aksi">
                 <button
                   type="button"
-                  className="ghost flow-add-line"
-                  onClick={addRow}
+                  className="ghost"
+                  onClick={() => setFormBuka(false)}
                 >
-                  + Tambah barang
+                  Batal
+                </button>
+                <button type="submit" disabled={busy || bahan.length === 0}>
+                  {busy ? 'Menyimpan…' : 'Simpan pesanan'}
                 </button>
               </div>
-            </div>
-
-            <button type="submit" disabled={busy || bahan.length === 0}>
-              {busy ? 'Menyimpan…' : 'Simpan Pesanan'}
-            </button>
-          </form>
+            </form>
+          )}
         </>
       )}
 
-      {!bolehBuatPesanan && (
-        <p className="koki-hint">
-          Daftar pesanan belanja. Pilih pesanan untuk melihat checklist dan
-          melakukan penerimaan barang.
-        </p>
-      )}
-
-      {error && (
+      {!bolehBuatPesanan && error && (
         <div className="flow-error" style={{ marginBottom: 10 }}>
           {error}
         </div>
       )}
 
-      <h2>Pesanan Aktif</h2>
+      <h2>Pesanan aktif ({activeOrders.length})</h2>
 
       <div className="card">
         {activeOrders.length === 0 && (
@@ -338,21 +372,26 @@ export default function Pesanan({
         )}
 
         {activeOrders.map(p => (
-          <ListRow
-            key={p.id}
-            judul={`Pesanan #${p.id} · ${p.nama_toko}`}
-            sub={`${p.tanggal} · ${p.items.map(i =>
-              `${i.nama_barang} (${i.jumlah} ${i.satuan})`
-            ).join(', ')}`}
-            tag={`${p.items.filter(i => i.is_checked).length}/${p.items.length}`}
-            tipe="warn"
-          >
+          <div className="pesrow" key={p.id}>
+            <div className="pesrow-atas">
+              <b>Pesanan #{p.id}</b>
+              <span className="listrow-tag warn">Menunggu</span>
+            </div>
+            <div className="pesrow-toko">
+              {jumlahToko(p) > 1 ? 'Multi-toko' : p.nama_toko}
+            </div>
+            <small>{tgl(p.tanggal)}</small>
+            <div className="pesrow-isi">{ringkas(p)}</div>
+            <small>
+              {p.items.filter(i => i.is_checked).length} dari {p.items.length} item dicek
+            </small>
+            <div className="pesrow-aksi">
             {bolehTerimaBarang && (
               <button
                 disabled={busy}
                 onClick={() => setConfirmOrderId(p.id)}
               >
-                Buka Penerimaan
+                Buka penerimaan
               </button>
             )}
             {bolehHapusPesanan && (
@@ -364,22 +403,21 @@ export default function Pesanan({
                 Hapus
               </button>
             )}
-          </ListRow>
+            </div>
+          </div>
         ))}
       </div>
 
       {pastOrders.length > 0 && (
         <>
-          <h2>Riwayat Pesanan Selesai</h2>
+          <h2>Riwayat pesanan</h2>
 
           <div className="card">
             {pastOrders.slice(0, BATAS_RIWAYAT).map(p => (
               <ListRow
                 key={p.id}
-                judul={`Pesanan #${p.id} · ${p.nama_toko}`}
-                sub={`${p.tanggal} · ${p.items.map(i =>
-                  `${i.nama_barang} (${i.jumlah} ${i.satuan})`
-                ).join(', ')}`}
+                judul={`Pesanan #${p.id} · ${jumlahToko(p) > 1 ? 'Multi-toko' : p.nama_toko}`}
+                sub={`${tgl(p.tanggal)} · ${ringkas(p)}`}
                 tag={p.status === 'completed' ? 'Selesai' : 'Dibatalkan'}
                 tipe={p.status === 'completed' ? 'ok' : 'warn'}
               />

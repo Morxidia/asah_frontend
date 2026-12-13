@@ -26,7 +26,7 @@
   padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 13px;
@@ -72,7 +72,7 @@
   padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -80,6 +80,163 @@
 
 @media (max-width: 560px) {
   .ord-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Kartu pesanan aktif */
+.pesrow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pesrow:last-child {
+  border-bottom: 0;
+}
+
+.pesrow small {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.pesrow-atas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pesrow-atas b {
+  font-size: 15px;
+}
+
+.pesrow-toko {
+  font-weight: 600;
+}
+
+.pesrow-isi {
+  margin-top: 8px;
+}
+
+.pesrow button {
+  margin-top: 10px;
+  width: 100%;
+}
+
+/* Satu barang di form pesanan baru */
+.ord-baris {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.ord-baris legend {
+  padding: 0 6px;
+  font-size: 13px;
+  color: var(--mut);
+}
+
+.ord-baris select,
+.ord-baris input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.ord-aksi {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 8px;
+}
+
+.conf-item {
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line) !important;
+  padding: 14px 16px !important;
+}
+
+.conf-toko {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.conf-inputs input {
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.conf-total {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+}
+
+.pesrow-aksi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .pesrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    align-items: center;
+  }
+
+  .pesrow > * {
+    grid-column: 1;
+  }
+
+  .pesrow > .pesrow-atas {
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  .pesrow > .pesrow-aksi {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    flex-direction: row;
+  }
+
+  .pesrow-aksi button {
+    margin-top: 0;
+    width: auto;
+    white-space: nowrap;
+  }
+
+  /* Barang di form pesanan: Nama | Toko | Jumlah dalam satu baris */
+  .ord-baris {
+    display: grid;
+    grid-template-columns: 1fr 1fr 140px;
+    align-items: end;
+  }
+
+  .ord-baris legend {
+    grid-column: 1 / -1;
+  }
+
+  .ord-baris > button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .ord-aksi {
     grid-template-columns: 1fr 1fr;
   }
 }

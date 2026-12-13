@@ -3,6 +3,7 @@ import { useState } from 'react'
 import ListRow from '../../components/ListRow/ListRow'
 
 import type { BarangMasuk } from '../../types'
+import { qty, tgl } from '../../utils/Format'
 
 import '../Koki/Koki.css'
 
@@ -44,16 +45,17 @@ export default function RiwayatPenerimaan({ riwayat, onBack }: Props) {
         style={{ marginBottom: 10 }}
         onClick={onBack}
       >
-        ← Kembali ke Penerimaan Barang
+        Kembali ke penerimaan barang
       </button>
 
-      <h2>Semua Riwayat Penerimaan ({riwayat.length})</h2>
+      <h2>Semua riwayat penerimaan ({riwayat.length})</h2>
 
       <label className="flow-field" style={{ marginBottom: 12 }}>
         Cari riwayat
         <input
           type="search"
           placeholder="Nomor, toko, barang, atau tanggal"
+          className="riwayat-cari"
           value={cari}
           onChange={e => {
             setCari(e.target.value)
@@ -71,8 +73,8 @@ export default function RiwayatPenerimaan({ riwayat, onBack }: Props) {
           <ListRow
             key={m.id}
             judul={`Penerimaan #${m.id} · ${m.nama_toko}`}
-            sub={`${m.tanggal} · ${m.items
-              .map(i => `${i.nama_barang} (+${i.jumlah} ${i.satuan})`)
+            sub={`${tgl(m.tanggal)} · ${m.items
+              .map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`)
               .join(', ')}`}
             tag="Diterima"
             tipe="ok"
@@ -96,7 +98,7 @@ export default function RiwayatPenerimaan({ riwayat, onBack }: Props) {
             disabled={halamanAktif === 0}
             onClick={() => setHalaman(halamanAktif - 1)}
           >
-            ← Sebelumnya
+            Sebelumnya
           </button>
 
           <span className="koki-hint">
@@ -109,7 +111,7 @@ export default function RiwayatPenerimaan({ riwayat, onBack }: Props) {
             disabled={halamanAktif >= totalHalaman - 1}
             onClick={() => setHalaman(halamanAktif + 1)}
           >
-            Berikutnya →
+            Berikutnya
           </button>
         </div>
       )}

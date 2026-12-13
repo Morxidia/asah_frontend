@@ -1,0 +1,132 @@
+.stokrow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'nama status'
+    'tersedia aksi'
+    'min aksi';
+  gap: 2px 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.stokrow:last-child {
+  border-bottom: 0;
+}
+
+.sr-nama {
+  grid-area: nama;
+  display: flex;
+  flex-direction: column;
+}
+
+.sr-nama b {
+  font-size: 15px;
+}
+
+.sr-nama small,
+.sr-min {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.sr-status {
+  grid-area: status;
+  justify-self: end;
+  align-self: start;
+}
+
+.sr-tersedia {
+  grid-area: tersedia;
+  margin-top: 8px;
+}
+
+.sr-min {
+  grid-area: min;
+}
+
+.sr-aksi {
+  grid-area: aksi;
+  align-self: end;
+  justify-self: end;
+}
+
+.stokrow-nilai {
+  font-size: 16px;
+}
+
+.stokrow-nilai.warn {
+  color: var(--warn);
+}
+
+.stokrow-nilai.bad {
+  color: var(--bad);
+}
+
+/* Tombol "Sudah dipesan": putih berbingkai, bukan tombol aksi */
+button.outline {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+
+.stok-head {
+  display: none;
+}
+
+/* Layar lebar: tabel Bahan | Tersedia | Minimum | Status | aksi */
+@media (min-width: 1000px) {
+  .stok-head,
+  .stokrow {
+    grid-template-columns: minmax(0, 1fr) 120px 120px 110px 150px;
+    grid-template-areas: 'nama tersedia min status aksi';
+    align-items: center;
+    gap: 12px;
+  }
+
+  .stok-head {
+    display: grid;
+    padding: 4px 0 8px;
+    color: var(--mut);
+    font-size: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .stok-head span:nth-child(2),
+  .stok-head span:nth-child(3),
+  .sr-tersedia,
+  .sr-min {
+    text-align: right;
+  }
+
+  .sr-label {
+    display: none;
+  }
+
+  .sr-tersedia,
+  .sr-min {
+    margin-top: 0;
+    font-size: 14px;
+  }
+
+  .sr-tersedia {
+    color: var(--ink);
+  }
+
+  .sr-status {
+    justify-self: start;
+    align-self: center;
+  }
+
+  .sr-aksi {
+    align-self: center;
+  }
+
+  .sr-aksi button {
+    min-height: 38px;
+    padding: 4px 14px;
+    font-size: 13px;
+  }
+}

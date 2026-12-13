@@ -1,17 +1,121 @@
-.dash-grid {
+.dash-kartu {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 0;
+  margin-bottom: 10px;
+  padding: 14px 16px;
+  text-align: left;
+  font-weight: 400;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+button.dash-kartu:hover {
+  background: var(--card);
+  border-color: var(--pri-t);
+}
+
+.dash-kartu b {
+  display: block;
+  font-size: 17px;
+}
+
+.dash-kartu small {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.dash-kartu svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--mut);
+}
+
+.dash-waspada {
+  background: var(--warnb);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+button.dash-waspada:hover {
+  background: var(--warnb);
+  border-color: var(--warn);
+}
+
+.dash-waspada svg {
+  color: var(--warn);
+}
+
+.dash-aman {
+  background: var(--okb);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.dash-chip-baris {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.dash-kosong {
+  color: var(--mut);
+  font-size: 14px;
+}
+
+.dash-ringkasan > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dash-ringkasan > div:last-child {
+  border-bottom: 0;
+}
+
+.dash-ringkasan span {
+  color: var(--mut);
+}
+
+/* Kartu peringatan: bertumpuk di HP, berdampingan di tablet/web */
+.dash-atas {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 10px;
+  margin-bottom: 0;
+}
+
+.dash-atas .dash-kartu {
+  margin-bottom: 0;
+}
+
+.dash-grid > div > h2:first-child {
+  margin-top: 20px;
 }
 
 @media (min-width: 768px) {
-  .dash-grid {
-    grid-template-columns: repeat(4, 1fr);
+  .dash-atas {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
   }
 
-  .dash-dua {
+}
+
+@media (min-width: 1000px) {
+  .dash-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 14px;
+    gap: 0 16px;
+    align-items: start;
   }
 }

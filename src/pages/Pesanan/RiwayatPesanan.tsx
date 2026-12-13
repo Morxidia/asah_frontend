@@ -3,6 +3,7 @@ import { useState } from 'react'
 import ListRow from '../../components/ListRow/ListRow'
 
 import type { Pesanan as PesananTipe } from '../../types'
+import { qty, tgl } from '../../utils/Format'
 
 import '../Koki/Koki.css'
 import './Pesanan.css'
@@ -45,16 +46,17 @@ export default function RiwayatPesanan({ riwayat, onBack }: Props) {
         style={{ marginBottom: 10 }}
         onClick={onBack}
       >
-        ← Kembali ke Daftar Pesanan
+        Kembali ke daftar pesanan
       </button>
 
-      <h2>Semua Riwayat Pesanan ({riwayat.length})</h2>
+      <h2>Semua riwayat pesanan ({riwayat.length})</h2>
 
       <label className="flow-field" style={{ marginBottom: 12 }}>
         Cari riwayat
         <input
           type="search"
           placeholder="Nomor, toko, barang, atau tanggal"
+          className="riwayat-cari"
           value={cari}
           onChange={e => {
             setCari(e.target.value)
@@ -72,8 +74,8 @@ export default function RiwayatPesanan({ riwayat, onBack }: Props) {
           <ListRow
             key={p.id}
             judul={`Pesanan #${p.id} · ${p.nama_toko}`}
-            sub={`${p.tanggal} · ${p.items
-              .map(i => `${i.nama_barang} (${i.jumlah} ${i.satuan})`)
+            sub={`${tgl(p.tanggal)} · ${p.items
+              .map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`)
               .join(', ')}`}
             tag={p.status === 'completed' ? 'Selesai' : 'Dibatalkan'}
             tipe={p.status === 'completed' ? 'ok' : 'warn'}
@@ -97,7 +99,7 @@ export default function RiwayatPesanan({ riwayat, onBack }: Props) {
             disabled={halamanAktif === 0}
             onClick={() => setHalaman(halamanAktif - 1)}
           >
-            ← Sebelumnya
+            Sebelumnya
           </button>
 
           <span className="koki-hint">
@@ -110,7 +112,7 @@ export default function RiwayatPesanan({ riwayat, onBack }: Props) {
             disabled={halamanAktif >= totalHalaman - 1}
             onClick={() => setHalaman(halamanAktif + 1)}
           >
-            Berikutnya →
+            Berikutnya
           </button>
         </div>
       )}
