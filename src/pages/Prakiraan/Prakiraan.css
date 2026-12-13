@@ -1,0 +1,22 @@
+.prakiraan-catatan {
+  margin-bottom: 10px;
+}
+
+.prakiraan-catatan p {
+  margin: 6px 0;
+}
+
+.prakiraan-sim {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--warnb);
+  color: var(--warn);
+  font-size: 12px;
+}
+
+.prakiraan-cari {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 10px;
+}

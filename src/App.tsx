@@ -9,6 +9,7 @@ import Koki from './pages/Koki/Koki'
 import PesananPage from './pages/Pesanan/Pesanan'
 import Checklist from './pages/Checklist/Checklist'
 import Supplier from './pages/Supplier/Supplier'
+import Prakiraan from './pages/Prakiraan/Prakiraan'
 import ChatBot from './components/ChatBot/ChatBox'
 import { api, type AuthUser } from './services/api'
 import type {
@@ -27,13 +28,17 @@ import type {
   Tema,
 } from './types'
 
+const ANALITIK_URL = import.meta.env.VITE_ANALYTICS_URL as string | undefined
+
 const judul: Record<Tab, string> = {
   dashboard: 'Dashboard',
   koki: 'Stok Harian',
   pesanan: 'Pesanan & Belanja',
   checklist: 'Checklist Penerimaan Barang',
   penerimaan: 'Penerimaan Barang',
-  supplier: 'Bahan & Toko',
+  supplier: 'Master Bahan & Toko',
+  analitik: 'Analitik Belanja',
+  prakiraan: 'Prakiraan Belanja',
 }
 
 const namaRole: Record<AuthUser['role'], string> = {
@@ -271,6 +276,22 @@ export default function App({ user, onKeluar }: Props) {
                 cek={cek}
                 onBuka={pilihTab}
               />
+            )}
+            {tab === 'prakiraan' && user.role === 'MANAJEMEN' && <Prakiraan />}
+            {tab === 'analitik' && user.role === 'MANAJEMEN' && (
+              <div className="card">
+                <p>
+                  Analisis pengeluaran, pemenuhan, pasokan supplier, dan prakiraan permintaan ada di dashboard
+                  Streamlit tim Data Science. Data di dashboard itu masih simulasi sampai data nyata Sultaf masuk.
+                </p>
+                {ANALITIK_URL ? (
+                  <button onClick={() => window.open(ANALITIK_URL, '_blank', 'noopener,noreferrer')}>
+                    Buka dashboard analitik
+                  </button>
+                ) : (
+                  <p style={{ color: 'var(--mut)' }}>Alamat dashboard analitik belum diatur (VITE_ANALYTICS_URL).</p>
+                )}
+              </div>
             )}
             {tab === 'koki' &&
               (user.role === 'KOKI' || user.role === 'MANAJEMEN') && (
