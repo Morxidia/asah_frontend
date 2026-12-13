@@ -25,3 +25,10 @@
 ## Phase 5: Dashboard (`/`) & Polish
 - [ ] Wire Dashboard low-stock alert list, active order card, and today's kitchen status
 - [ ] Verify all atomic transactions, negative-stock guards, and mobile responsiveness
+
+## Widget Chat Pengadaan
+
+- [x] Buat kolom pesan yang bertambah tinggi saat teks membungkus. Enter mengirim, Shift+Enter pindah baris.
+- [x] Hubungkan keranjang per percakapan, hapus item, serta pratinjau dan konfirmasi Telegram untuk Koki dan Manajemen.
+- [x] Uji build, lint, dan 11 skenario browser lokal dengan API tiruan, termasuk API lama tanpa endpoint keranjang.
+- [ ] Uji di staging bersama API yang sudah menerapkan migrasi `20261213160000_chat_cart`, AE yang mendukung `cart_enabled`, dan grup Telegram khusus pengujian.

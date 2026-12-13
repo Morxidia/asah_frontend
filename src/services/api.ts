@@ -11,6 +11,7 @@ import type {
   Supplier,
   SupplierBaru,
 } from '../types'
+import type { ChatCart, ChatResponse } from '../types/chat'
 
 const TOKEN_KEY = 'asah_kece_token'
 export const SESI_HABIS = 'asah-kece:sesi-habis'
@@ -25,6 +26,15 @@ export type AuthUser = {
 type LoginResponse = {
   token: string
   user: AuthUser
+}
+
+export class ApiRequestError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
 }
 
 function getToken(): string | null {
@@ -54,7 +64,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers,
   })
 
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T
+  const data = (await res.json().catch(() => ({}))) as { error?: string; jawaban?: string } & T
 
   if (!res.ok) {
     if (res.status === 401 && path !== '/api/auth/login') {
@@ -62,7 +72,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       window.dispatchEvent(new Event(SESI_HABIS))
     }
 
-    throw new Error(data.error || `Permintaan gagal (${res.status})`)
+    throw new ApiRequestError(res.status, data.error || data.jawaban || `Permintaan gagal (${res.status})`)
   }
 
   return data
@@ -168,9 +178,15 @@ export const api = {
     }),
 
   // Chatbot
-  sendChat: (pesan: string, riwayat: unknown[]) =>
-    request<{ jawaban: string }>('/api/chat', {
+  sendChat: (pesan: string, conversationId: string) =>
+    request<ChatResponse>('/api/chat', {
       method: 'POST',
-      body: JSON.stringify({ pesan, riwayat }),
+      body: JSON.stringify({ pesan, conversationId }),
+    }),
+  chatCart: (conversationId: string, signal?: AbortSignal) =>
+    request<{ cart: ChatCart }>(`/api/chat/cart?conversationId=${encodeURIComponent(conversationId)}`, { signal }),
+  deleteChatCartItem: (id: number, conversationId: string) =>
+    request<{ cart: ChatCart }>(`/api/chat/cart/items/${id}?conversationId=${encodeURIComponent(conversationId)}`, {
+      method: 'DELETE',
     }),
 }

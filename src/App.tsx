@@ -361,7 +361,7 @@ export default function App({ user, onKeluar }: Props) {
       />
 
       {(user.role === 'KOKI' || user.role === 'MANAJEMEN') && (
-        <ChatBot />
+        <ChatBot key={user.id} userId={user.id} />
       )}
     </div>
   )

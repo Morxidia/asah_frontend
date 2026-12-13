@@ -91,6 +91,7 @@
 
 .cb-daftar {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 14px;
   display: flex;
@@ -161,47 +162,6 @@
   .cb-ketik i {
     animation: none;
   }
-}
-
-.cb-form {
-  display: flex;
-  gap: 8px;
-  padding: 10px 12px;
-  background: var(--card);
-  border-top: 1px solid var(--line);
-}
-
-.cb-input {
-  flex: 1;
-  min-width: 0;
-  padding: 11px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
-}
-
-.cb-kirim {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  min-height: 0;
-  padding: 0;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-}
-
-.cb-kirim svg {
-  width: 20px;
-  height: 20px;
-}
-
-.cb-kirim:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 @media (min-width: 768px) {
