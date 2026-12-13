@@ -87,6 +87,28 @@ const menu: Item[] = [
       </Ikon>
     ),
   },
+  {
+    id: 'prakiraan',
+    label: 'Prakiraan',
+    ikon: (
+      <Ikon>
+        <path d="M4 19V9" />
+        <path d="M10 19V5" />
+        <path d="M16 19v-7" />
+        <path d="M22 19V8" />
+      </Ikon>
+    ),
+  },
+  {
+    id: 'analitik',
+    label: 'Analitik',
+    ikon: (
+      <Ikon>
+        <path d="M3 3v18h18" />
+        <path d="M7 15l4-4 3 3 5-6" />
+      </Ikon>
+    ),
+  },
 ]
 
 const IkonLainnya = (
@@ -97,8 +119,8 @@ const IkonLainnya = (
   </Ikon>
 )
 
-/** Menu yang dilipat ke "Lainnya" untuk Manajemen (7 menu terlalu padat di HP). */
-const LIPAT: Tab[] = ['checklist', 'supplier']
+/** Menu yang dilipat ke "Lainnya" untuk Manajemen (menu terlalu padat di HP). */
+const LIPAT: Tab[] = ['checklist', 'supplier', 'analitik', 'prakiraan']
 
 type Props = {
   aktif: Tab
