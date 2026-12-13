@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 
 import ListRow from '../../components/ListRow/ListRow'
+import { qty, tgl } from '../../utils/Format'
 import FlowItemsEditor from '../Koki/FlowItemsEditor'
 import RiwayatPenerimaan from './RiwayatPenerimaan'
 
@@ -43,8 +44,9 @@ export default function PenerimaanBarang({
   const [sukses, setSukses] = useState('')
   const [lihatRiwayat, setLihatRiwayat] = useState(false)
 
-  // Kalau daftar kosong tapi bahan sudah ada, tampilkan satu baris bawaan
-  const itemsAktif: FlowItemInput[] =
+  // Jika daftar kosong (mis. bahan baru terisi), tampilkan satu baris bawaan
+  // tanpa setState di dalam effect.
+  const daftarItems: FlowItemInput[] =
     items.length === 0 && bahan.length > 0
       ? [{ id_barang: bahan[0].id, jumlah: 1 }]
       : items
@@ -61,12 +63,12 @@ export default function PenerimaanBarang({
       return
     }
 
-    if (itemsAktif.length === 0) {
+    if (daftarItems.length === 0) {
       setError('Tambahkan minimal satu barang.')
       return
     }
 
-    if (itemsAktif.some(i => !i.jumlah || i.jumlah <= 0)) {
+    if (daftarItems.some(i => !i.jumlah || i.jumlah <= 0)) {
       setError('Jumlah barang harus lebih dari 0.')
       return
     }
@@ -78,7 +80,7 @@ export default function PenerimaanBarang({
         id_toko: selectedToko,
         tanggal,
         catatan,
-        items: itemsAktif,
+        items: daftarItems,
       })
 
       setCatatan('')
@@ -106,11 +108,6 @@ export default function PenerimaanBarang({
 
   return (
     <>
-      <h2>Penerimaan Barang</h2>
-      <p className="koki-hint">
-        Catat barang yang diterima dari supplier dan perbarui stok gudang.
-      </p>
-
       {error && (
         <div className="flow-error" style={{ marginBottom: 10 }}>
           {error}
@@ -118,17 +115,17 @@ export default function PenerimaanBarang({
       )}
 
       {sukses && (
-        <div className="card" style={{ marginBottom: 10 }}>
+        <div className="notif-ok" role="status">
           {sukses}
         </div>
       )}
 
       <form className="card flow-form" onSubmit={submit}>
-        <h3>Catat Penerimaan Baru</h3>
+        <h3>Catat penerimaan baru</h3>
 
         <div className="flow-grid">
           <label className="flow-field">
-            Supplier
+            Toko
             <select
               value={tokoId || suppliers[0]?.id || ''}
               onChange={e => setTokoId(Number(e.target.value))}
@@ -143,7 +140,7 @@ export default function PenerimaanBarang({
           </label>
 
           <label className="flow-field">
-            Tanggal Penerimaan
+            Tanggal diterima
             <input
               type="date"
               value={tanggal}
@@ -154,20 +151,20 @@ export default function PenerimaanBarang({
         </div>
 
         <label className="flow-field">
-          Catatan
+          Catatan (opsional)
           <input
             value={catatan}
             onChange={e => setCatatan(e.target.value)}
-            placeholder="Contoh: Pengiriman pagi dalam kondisi baik"
+            placeholder="Contoh: Kiriman pagi, kondisi baik"
             disabled={busy}
           />
         </label>
 
         <div className="flow-field">
-          <span>Daftar Barang Diterima</span>
+          <span>Barang diterima</span>
           <FlowItemsEditor
             barang={bahan}
-            items={itemsAktif}
+            items={daftarItems}
             onChange={setItems}
           />
         </div>
@@ -176,16 +173,16 @@ export default function PenerimaanBarang({
           type="submit"
           disabled={busy || bahan.length === 0 || suppliers.length === 0}
         >
-          {busy ? 'Menyimpan...' : 'Konfirmasi Penerimaan Barang'}
+          {busy ? 'Menyimpan…' : 'Simpan penerimaan'}
         </button>
       </form>
 
-      <h2>Riwayat Penerimaan Barang</h2>
+      <h2>Riwayat penerimaan</h2>
 
       <div className="card">
         {barangMasuk.length === 0 && (
           <div className="flow-kosong">
-            Belum ada riwayat penerimaan barang.
+            Belum ada riwayat penerimaan.
           </div>
         )}
 
@@ -193,8 +190,8 @@ export default function PenerimaanBarang({
           <ListRow
             key={m.id}
             judul={`Penerimaan #${m.id} · ${m.nama_toko}`}
-            sub={`${m.tanggal} · ${m.items.map(i =>
-              `${i.nama_barang} (+${i.jumlah} ${i.satuan})`
+            sub={`${tgl(m.tanggal)} · ${m.items.map(i =>
+              `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`
             ).join(', ')}`}
             tag="Diterima"
             tipe="ok"

@@ -1,3 +1,4 @@
+import { qty, statusStok } from '../../utils/Format'
 import { useState } from 'react'
 
 import ListRow from '../../components/ListRow/ListRow'
@@ -165,14 +166,14 @@ export default function Supplier({
                 : setFormToko('tambah')
             }
           >
-            + Tambah {sub === 'bahan' ? 'Bahan' : 'Toko'}
+            Tambah {sub === 'bahan' ? 'bahan' : 'toko'}
           </button>
         )}
       </div>
 
       {!bolehKelola && (
         <p className="koki-hint">
-          Mode lihat saja. Pengelolaan bahan dan supplier dilakukan oleh MANAJEMEN.
+          Hanya Manajemen yang bisa mengubah bahan dan toko.
         </p>
       )}
 
@@ -186,9 +187,9 @@ export default function Supplier({
             <ListRow
               key={b.id}
               judul={b.nama}
-              sub={`${b.jenis} · ${b.toko.map(t => t.nama).join(', ') || 'Belum ada toko'}`}
-              tag={`${b.stock}/${b.min_stok} ${b.satuan}`}
-              tipe={b.stock <= b.min_stok ? 'bad' : 'ok'}
+              sub={`Tersedia ${qty(b.stock, b.satuan)} · Minimum ${qty(b.min_stok, b.satuan)}\n${b.jenis} · ${b.toko.map(t => t.nama).join(', ') || 'Belum ada toko'}`}
+              tag={statusStok(b.stock, b.min_stok).teks}
+              tipe={statusStok(b.stock, b.min_stok).tipe}
             />
           ))}
         </div>

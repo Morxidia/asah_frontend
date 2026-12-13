@@ -1,5 +1,5 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MENU_ROLE, type Role } from '../../auth/role'
-import type { ReactNode } from 'react'
 import type { Tab } from '../../types'
 import './BottomNav.css'
 
@@ -17,16 +17,18 @@ const Ikon = ({ children }: { children: ReactNode }) => (
   </svg>
 )
 
-const menu: { id: Tab; ikon: ReactNode; label: string }[] = [
+type Item = { id: Tab; ikon: ReactNode; label: string }
+
+const menu: Item[] = [
   {
     id: 'dashboard',
     label: 'Dashboard',
     ikon: (
       <Ikon>
-        <rect x="3" y="3" width="7" height="7" rx="1" />
-        <rect x="14" y="3" width="7" height="7" rx="1" />
-        <rect x="3" y="14" width="7" height="7" rx="1" />
-        <rect x="14" y="14" width="7" height="7" rx="1" />
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
       </Ikon>
     ),
   },
@@ -35,8 +37,9 @@ const menu: { id: Tab; ikon: ReactNode; label: string }[] = [
     label: 'Stok Harian',
     ikon: (
       <Ikon>
-        <path d="M6 14a4 4 0 1 1 1.5-7.7A4.5 4.5 0 0 1 16.5 6.3 4 4 0 1 1 18 14v5H6z" />
-        <path d="M6 17h12" />
+        <path d="M7 14.5A4 4 0 0 1 8 6.6a4.5 4.5 0 0 1 8 0 4 4 0 0 1 1 7.9" />
+        <path d="M7 14.5V19a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-4.5" />
+        <path d="M7 17h10" />
       </Ikon>
     ),
   },
@@ -51,20 +54,20 @@ const menu: { id: Tab; ikon: ReactNode; label: string }[] = [
       </Ikon>
     ),
   },
-{
-  id: 'penerimaan',
-  label: 'Penerimaan',
-  ikon: (
-    <Ikon>
-      <path d="M3 7l9-4 9 4v10l-9 4-9-4V7z" />
-      <path d="m3 7 9 5 9-5" />
-      <path d="M12 12v9" />
-    </Ikon>
-  ),
-},
+  {
+    id: 'penerimaan',
+    label: 'Penerimaan',
+    ikon: (
+      <Ikon>
+        <path d="M3 7l9-4 9 4v10l-9 4-9-4V7z" />
+        <path d="m3 7 9 5 9-5" />
+        <path d="M12 12v9" />
+      </Ikon>
+    ),
+  },
   {
     id: 'checklist',
-    label: 'Checklist',
+    label: 'Checklist terima',
     ikon: (
       <Ikon>
         <path d="M9 11l3 3 8-8" />
@@ -77,11 +80,25 @@ const menu: { id: Tab; ikon: ReactNode; label: string }[] = [
     label: 'Bahan & Toko',
     ikon: (
       <Ikon>
-        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+        <path d="M4 9l1.5-5h13L20 9" />
+        <path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9" />
+        <path d="M5 12v8h14v-8" />
+        <path d="M10 20v-4h4v4" />
       </Ikon>
     ),
   },
 ]
+
+const IkonLainnya = (
+  <Ikon>
+    <circle cx="5" cy="12" r="1" />
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+  </Ikon>
+)
+
+/** Menu yang dilipat ke "Lainnya" untuk Manajemen (7 menu terlalu padat di HP). */
+const LIPAT: Tab[] = ['checklist', 'supplier']
 
 type Props = {
   aktif: Tab
@@ -90,20 +107,83 @@ type Props = {
 }
 
 export default function BottomNav({ aktif, role, onPilih }: Props) {
-  const menuTerlihat = menu.filter(m => MENU_ROLE[role].includes(m.id))
+  const [buka, setBuka] = useState(false)
+  const navRef = useRef<HTMLElement>(null)
+
+  const terlihat = menu.filter(m => MENU_ROLE[role].includes(m.id))
+  const lipat = role === 'MANAJEMEN'
+  const utama = lipat ? terlihat.filter(m => !LIPAT.includes(m.id)) : terlihat
+  const lainnya = lipat ? terlihat.filter(m => LIPAT.includes(m.id)) : []
+  const lainnyaAktif = lainnya.some(m => m.id === aktif)
+
+  useEffect(() => {
+    if (!buka) return
+    const tutupKlik = (e: PointerEvent) => {
+      if (!navRef.current?.contains(e.target as Node)) setBuka(false)
+    }
+    const tutupEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBuka(false)
+    }
+    document.addEventListener('pointerdown', tutupKlik)
+    window.addEventListener('keydown', tutupEsc)
+    return () => {
+      document.removeEventListener('pointerdown', tutupKlik)
+      window.removeEventListener('keydown', tutupEsc)
+    }
+  }, [buka])
+
   return (
-    <nav className="bottomnav">
-      {menuTerlihat.map(m => (
+    <nav className="bottomnav" ref={navRef} aria-label="Menu utama">
+      <div className="nav-brand">
+        <b>Sultaf Restaurant</b>
+        <small>Stok dan belanja bahan</small>
+      </div>
+
+      {utama.map(m => (
         <button
           key={m.id}
           className={aktif === m.id ? 'act' : ''}
-          onClick={() => onPilih(m.id)}
+          onClick={() => {
+            setBuka(false)
+            onPilih(m.id)
+          }}
           aria-current={aktif === m.id ? 'page' : undefined}
         >
           {m.ikon}
           {m.label}
         </button>
       ))}
+
+      {lainnya.length > 0 && (
+        <div className="nav-lainnya">
+          <button
+            className={lainnyaAktif ? 'act' : ''}
+            onClick={() => setBuka(v => !v)}
+            aria-expanded={buka}
+            aria-haspopup="menu"
+          >
+            {IkonLainnya}
+            Lainnya
+          </button>
+
+            <div className={`nav-popup${buka ? ' terbuka' : ''}`} role="menu">
+              {lainnya.map(m => (
+                <button
+                  key={m.id}
+                  role="menuitem"
+                  className={aktif === m.id ? 'act' : ''}
+                  onClick={() => {
+                    setBuka(false)
+                    onPilih(m.id)
+                  }}
+                >
+                  {m.ikon}
+                  {m.label}
+                </button>
+              ))}
+            </div>
+        </div>
+      )}
     </nav>
   )
 }

@@ -127,7 +127,7 @@ export default function SupplierDetail({
         className="ghost detail-kembali"
         onClick={onKembali}
       >
-        ← Kembali
+        Kembali ke daftar toko
       </button>
 
       <div className="card">
@@ -170,7 +170,7 @@ export default function SupplierDetail({
         </div>
       </div>
 
-      <h2>Barang dari Toko Ini</h2>
+      <h2>Bahan dari toko ini</h2>
 
       <div className="card">
         {terhubung.length === 0 && (
@@ -231,7 +231,7 @@ export default function SupplierDetail({
         </div>
       )}
 
-      <h2>Pesanan ke Toko Ini</h2>
+      <h2>Pesanan ke toko ini</h2>
 
       <div className="card">
         {pesananToko.length === 0 && (
@@ -251,7 +251,7 @@ export default function SupplierDetail({
         ))}
       </div>
 
-      <h2>Riwayat Barang Masuk</h2>
+      <h2>Riwayat barang masuk</h2>
 
       <div className="card">
         {masukToko.length === 0 && (

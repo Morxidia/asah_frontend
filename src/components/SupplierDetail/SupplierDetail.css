@@ -63,7 +63,7 @@
 
 .detail-btn.detail-edit {
   background: var(--pri2);
-  color: var(--pri);
+  color: var(--pri-t);
 }
 
 .detail-kosong {

@@ -28,14 +28,14 @@ export default function Login({ onMasuk, info }: Props) {
     <div className="login">
       <form className="card login-form" onSubmit={kirim}>
         <div>
-          <small>Inventory Flow System</small>
           <h1>Masuk ke Sultaf Restaurant</h1>
+          <small>Stok dan belanja bahan</small>
         </div>
 
         {info && <div className="login-info" role="status">{info}</div>}
 
         <label className="login-field">
-          Username
+          Nama pengguna
           <input
             value={username}
             onChange={e => setUsername(e.target.value)}
@@ -47,7 +47,7 @@ export default function Login({ onMasuk, info }: Props) {
         </label>
 
         <div className="login-field">
-          <label htmlFor="password">Password</label>
+          <label htmlFor="password">Kata sandi</label>
           <div className="login-password">
             <input
               id="password"

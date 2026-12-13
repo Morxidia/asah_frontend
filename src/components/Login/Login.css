@@ -13,19 +13,18 @@
   width: 100%;
   max-width: 380px;
   padding: 28px 24px;
+  border-radius: 12px;
 }
 
 .login-form small {
   color: var(--mut);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 13px;
 }
 
 .login-form h1 {
-  margin: 4px 0 0;
+  margin: 0 0 2px;
   font-size: 22px;
-  color: var(--pri);
+  color: var(--ink);
 }
 
 .login-field {
@@ -40,9 +39,9 @@
   width: 100%;
   min-width: 0;
   padding: 11px 14px;
-  border-radius: 12px;
+  border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 16px;

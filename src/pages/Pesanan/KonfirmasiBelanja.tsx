@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 
 import type { Role } from '../../auth/role'
+import { tgl } from '../../utils/Format'
 
 import type {
   BarangMasukBaru,
@@ -146,14 +147,14 @@ export default function KonfirmasiBelanja({
         style={{ marginBottom: 10 }}
         onClick={onBack}
       >
-        ← Kembali ke Daftar Pesanan
+        Kembali ke daftar pesanan
       </button>
 
       <div className="card" style={{ marginBottom: 12 }}>
-        <b>Konfirmasi Belanja · Pesanan #{order.id}</b>
+        <b>Penerimaan pesanan #{order.id}</b>
 
         <div style={{ color: 'var(--mut)', fontSize: 13, marginTop: 2 }}>
-          {order.tanggal} · {order.nama_toko}
+          {order.nama_toko} · dipesan {tgl(order.tanggal)}
         </div>
       </div>
 
@@ -165,13 +166,16 @@ export default function KonfirmasiBelanja({
 
       {!bolehChecklist && (
         <p className="koki-hint">
-          Checklist operasional hanya dapat diubah oleh LOGISTIK.
+          Hanya Logistik yang bisa mengubah centang item.
         </p>
       )}
 
-      <div className="card" style={{ marginBottom: 12 }}>
-        {lines.map(l => (
-          <div className="conf-item" key={l.id_barang}>
+      {lines.map(l => (
+        <div className="card conf-item" key={l.id_barang}>
+            <div>
+              <b>{l.nama_barang}</b>
+              <div className="conf-toko">{l.nama_toko}</div>
+            </div>
             <label className="conf-check">
               <input
                 type="checkbox"
@@ -180,14 +184,12 @@ export default function KonfirmasiBelanja({
                 onChange={() => void handleToggle(l.id_barang)}
               />
 
-              <span className={l.is_checked ? 'shop-done' : ''}>
-                {l.nama_barang} ({l.satuan}) · {l.nama_toko}
-              </span>
+              <span>Sudah dicek</span>
             </label>
 
             <div className="conf-inputs">
               <label>
-                Jumlah aktual ({l.satuan})
+                Jumlah diterima ({l.satuan})
                 <input
                   type="number"
                   inputMode="decimal"
@@ -204,7 +206,7 @@ export default function KonfirmasiBelanja({
               </label>
 
               <label>
-                Harga satuan dibayar
+                Harga satuan (Rp)
                 <input
                   type="number"
                   inputMode="decimal"
@@ -220,9 +222,8 @@ export default function KonfirmasiBelanja({
                 />
               </label>
             </div>
-          </div>
-        ))}
-      </div>
+        </div>
+      ))}
 
       <div className="card flow-form">
         <label className="flow-field">
@@ -234,8 +235,8 @@ export default function KonfirmasiBelanja({
           />
         </label>
 
-        <div style={{ fontSize: 14 }}>
-          Total biaya aktual:{' '}
+        <div className="conf-total">
+          <span>Total biaya</span>
           <b>Rp {totalAktual.toLocaleString('id-ID')}</b>
         </div>
 
@@ -243,7 +244,7 @@ export default function KonfirmasiBelanja({
           type="submit"
           disabled={busy || !bolehTerima || lines.length === 0}
         >
-          {busy ? 'Menyimpan ke Stok…' : 'Konfirmasi & Masuk Stok Gudang'}
+          {busy ? 'Menyimpan…' : 'Terima barang dan tambah stok'}
         </button>
       </div>
     </form>
