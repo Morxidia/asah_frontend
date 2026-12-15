@@ -6,7 +6,7 @@ import PenerimaanDetail from './PenerimaanDetail'
 import RiwayatPenerimaan from './RiwayatPenerimaan'
 
 import type { Role } from '../../auth/role'
-import type { BarangMasuk, Supplier } from '../../types'
+import type { BarangMasuk } from '../../types'
 
 import '../Koki/Koki.css'
 
@@ -14,13 +14,11 @@ const BATAS_RIWAYAT = 5
 
 type Props = {
   role: Role
-  suppliers: Supplier[]
   barangMasuk: BarangMasuk[]
 }
 
 export default function PenerimaanBarang({
   role,
-  suppliers,
   barangMasuk,
 }: Props) {
   const [lihatRiwayat, setLihatRiwayat] = useState(false)
@@ -33,7 +31,6 @@ export default function PenerimaanBarang({
       <PenerimaanDetail
         role={role}
         penerimaan={detail}
-        suppliers={suppliers}
         onBack={() => setDetailId(null)}
       />
     )

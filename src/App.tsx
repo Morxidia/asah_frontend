@@ -322,7 +322,6 @@ export default function App({ user, onKeluar }: Props) {
               (user.role === 'LOGISTIK' || user.role === 'MANAJEMEN') && (
                 <PenerimaanBarang
                   role={user.role}
-                  suppliers={suppliers}
                   barangMasuk={barangMasuk}
                 />
               )}

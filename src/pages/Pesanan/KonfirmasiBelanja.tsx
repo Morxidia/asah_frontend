@@ -365,7 +365,7 @@ export default function KonfirmasiBelanja({
             ? 'Menyimpan…'
             : masihMemuat
               ? 'Mengambil harga…'
-              : 'Acc diterima dan tambah stok'}
+              : ' konfirmasi pesanan'}
         </button>
       </div>
     </form>

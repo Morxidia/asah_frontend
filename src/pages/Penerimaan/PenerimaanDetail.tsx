@@ -1,5 +1,5 @@
 import type { Role } from '../../auth/role'
-import type { BarangMasuk, Supplier } from '../../types'
+import type { BarangMasuk } from '../../types'
 import { angka, qty, tgl } from '../../utils/Format'
 import { linkTelegram, linkWhatsApp } from '../../utils/Kontak'
 
@@ -9,21 +9,15 @@ import './PenerimaanDetail.css'
 type Props = {
   role: Role
   penerimaan: BarangMasuk
-  suppliers: Supplier[]
   onBack: () => void
 }
 
 export default function PenerimaanDetail({
   role,
   penerimaan: m,
-  suppliers,
   onBack,
 }: Props) {
   const bolehKirim = role === 'MANAJEMEN'
-
-  const toko =
-    suppliers.find(s => s.id === m.id_toko) ??
-    suppliers.find(s => s.nama === m.nama_toko)
 
   const total =
     m.total_biaya ??
@@ -126,7 +120,7 @@ export default function PenerimaanDetail({
             <div className="pd-aksi">
               <a
                 className="pd-btn wa"
-                href={linkWhatsApp(toko?.linkToko ?? toko?.telp, pesan)}
+                href={linkWhatsApp(pesan)}
                 target="_blank"
                 rel="noopener noreferrer"
               >
