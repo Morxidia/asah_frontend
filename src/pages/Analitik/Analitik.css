@@ -1,0 +1,49 @@
+.analitik-info {
+  margin-bottom: 12px;
+}
+
+.analitik-info p,
+.analitik-buka p {
+  margin: 0;
+}
+
+.analitik-frame {
+  width: 100%;
+  height: 80vh;
+  min-height: 600px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+}
+
+.analitik-buka {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.analitik-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--pri);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.analitik-btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Tablet: tombol tidak perlu selebar layar */
+@media (min-width: 768px) {
+  .analitik-btn {
+    align-self: flex-start;
+    min-width: 260px;
+  }
+}
