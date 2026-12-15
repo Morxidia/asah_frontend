@@ -9,6 +9,7 @@ import Koki from './pages/Koki/Koki'
 import PesananPage from './pages/Pesanan/Pesanan'
 import Supplier from './pages/Supplier/Supplier'
 import Prakiraan from './pages/Prakiraan/Prakiraan'
+import Analitik from './pages/Analitik/Analitik'
 import ChatBot from './components/ChatBot/ChatBox'
 import { api, type AuthUser } from './services/api'
 import type {
@@ -25,23 +26,6 @@ import type {
   Tab,
   Tema,
 } from './types'
-
-// Alamat dashboard analitik (Streamlit). VITE_ANALYTICS_URL didahulukan bila diisi.
-const ANALITIK_URL =
-  (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ||
-  'https://asahds-tpopynu9jaidu2yvv6x4mb.streamlit.app'
-
-/** Tambahkan parameter embed Streamlit agar tampil rapi di dalam iframe dan mengikuti tema aplikasi. */
-const urlEmbed = (url: string, tema: Tema): string => {
-  try {
-    const u = new URL(url)
-    u.searchParams.set('embed', 'true')
-    u.searchParams.set('embed_options', tema === 'gelap' ? 'dark_theme' : 'light_theme')
-    return u.toString()
-  } catch {
-    return url
-  }
-}
 
 const judul: Record<Tab, string> = {
   dashboard: 'Dashboard',
@@ -266,29 +250,7 @@ export default function App({ user, onKeluar }: Props) {
               />
             )}
             {tab === 'prakiraan' && user.role === 'MANAJEMEN' && <Prakiraan />}
-            {tab === 'analitik' && user.role === 'MANAJEMEN' && (
-              <>
-                <div className="card" style={{ marginBottom: 12 }}>
-                  <p style={{ margin: 0 }}>
-                    Dashboard ini disediakan tim Data Science. Datanya masih simulasi sampai data nyata Sultaf masuk.
-                  </p>
-                </div>
-                <iframe
-                  key={tema}
-                  title="Dashboard analitik belanja"
-                  src={urlEmbed(ANALITIK_URL, tema)}
-                  loading="lazy"
-                  style={{
-                    width: '100%',
-                    height: '80vh',
-                    minHeight: 600,
-                    border: '1px solid var(--line)',
-                    borderRadius: 12,
-                    background: 'transparent',
-                  }}
-                />
-              </>
-            )}
+            {tab === 'analitik' && user.role === 'MANAJEMEN' && <Analitik tema={tema} />}
             {tab === 'koki' &&
               (user.role === 'KOKI' || user.role === 'MANAJEMEN') && (
                 <Koki
