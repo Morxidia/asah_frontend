@@ -1,0 +1,79 @@
+.cb-form {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
+
+.cb-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cb-input-wrap {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.cb-input,
+.cb-input-wrap::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-block-size: 44px;
+  max-block-size: min(138px, 30dvh);
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  font: inherit;
+  font-size: 16px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cb-input-wrap::after {
+  content: attr(data-text) ' ';
+  visibility: hidden;
+  overflow: hidden;
+}
+
+.cb-input {
+  background: var(--bg);
+  color: var(--ink);
+  resize: none;
+  overflow-y: auto;
+}
+
+@supports (field-sizing: content) {
+  .cb-input-wrap::after { content: none; }
+  .cb-input { field-sizing: content; }
+}
+
+.cb-kirim {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.cb-kirim svg {
+  width: 20px;
+  height: 20px;
+}
+
+.cb-kirim:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

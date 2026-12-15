@@ -25,3 +25,27 @@
 ## Phase 5: Dashboard (`/`) & Polish
 - [ ] Wire Dashboard low-stock alert list, active order card, and today's kitchen status
 - [ ] Verify all atomic transactions, negative-stock guards, and mobile responsiveness
+
+## Widget Chat Pengadaan
+
+- [x] Buat kolom pesan yang bertambah tinggi saat teks membungkus. Enter mengirim, Shift+Enter pindah baris.
+- [x] Hubungkan keranjang per percakapan, hapus item, serta pratinjau dan konfirmasi Telegram untuk Koki dan Manajemen.
+- [x] Uji build, lint, dan 11 skenario browser lokal dengan API tiruan, termasuk API lama tanpa endpoint keranjang.
+- [ ] Uji di staging bersama API yang sudah menerapkan migrasi `20261213160000_chat_cart`, AE yang mendukung `cart_enabled`, dan grup Telegram khusus pengujian.
+
+## Hasil model untuk Manajemen
+
+- [x] Tampilkan prediksi stok 7 hari dari gateway backend, dengan stok aktual dan proyeksi simulasi disajikan terpisah.
+- [x] Pertahankan estimasi belanja mingguan DS di tab tersendiri.
+- [x] Port endpoint ke router Express/Joi tim dan uji akses Manajemen, penolakan Koki, serta tampilan di Docker lokal.
+- [x] Pisahkan stok aktual dan demo prediksi yang dapat dipilih di halaman.
+- [ ] Ulangi pengujian di staging setelah PR integrasi direview.
+
+## Integrasi lokal setelah audit VPS — 15 Desember 2026
+
+- [x] Siapkan checkout terpisah dari main `fee232a` dan pindahkan perubahan keranjang, prediksi, serta penanganan layar kosong lokal.
+- [x] Bedakan tombol Koki “Ajukan ke Manajemen” dari pratinjau Telegram Manajemen.
+- [x] Uji browser nyata ke Docker Express/Joi: draft 17 bahan → keranjang → pengajuan Koki → ACC Manajemen → pratinjau Telegram; tanpa pengiriman.
+- [x] Uji textarea pada layar 390 px dan pastikan tidak ada exception browser.
+- [x] UAT lanjutan memakai login password Koki/Manajemen: satu pengajuan dikonfirmasi terkirim ke SultafGrup, replay kode ditolak, pengajuan kedua ditolak, snapshot tidak berubah ketika keranjang diedit, dan stok tetap sama (13 pemeriksaan lulus).
+- [ ] Review draft PR dan rilis bersama tim FS. Pengguna menyetujui commit/push branch untuk draft PR; belum ada merge atau deploy.

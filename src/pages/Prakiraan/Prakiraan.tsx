@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import ListRow from '../../components/ListRow/ListRow'
+import PrediksiStok from './PrediksiStok'
 import { NAMA_METODE, NAMA_STATUS, sahPaket, teksEstimasi, type Paket } from './prakiraanData'
 import './Prakiraan.css'
 
@@ -7,6 +8,21 @@ const URL_DATA = `${import.meta.env.BASE_URL}data/prakiraan_belanja_ds.json`
 
 
 export default function Prakiraan() {
+  const [lihat, setLihat] = useState<'stok' | 'belanja'>('stok')
+  return (
+    <>
+      <div className="prakiraan-pilihan" aria-label="Jenis prakiraan">
+        <button type="button" className={lihat === 'stok' ? '' : 'ghost'}
+          aria-pressed={lihat === 'stok'} onClick={() => setLihat('stok')}>Prediksi Stok 7 Hari</button>
+        <button type="button" className={lihat === 'belanja' ? '' : 'ghost'}
+          aria-pressed={lihat === 'belanja'} onClick={() => setLihat('belanja')}>Estimasi Belanja DS</button>
+      </div>
+      {lihat === 'stok' ? <PrediksiStok /> : <PrakiraanBelanja />}
+    </>
+  )
+}
+
+function PrakiraanBelanja() {
   const [paket, setPaket] = useState<Paket | null>(null)
   const [galat, setGalat] = useState('')
   const [cari, setCari] = useState('')

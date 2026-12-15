@@ -38,7 +38,7 @@ const judul: Record<Tab, string> = {
   penerimaan: 'Penerimaan Barang',
   supplier: 'Master Bahan & Toko',
   analitik: 'Analitik Belanja',
-  prakiraan: 'Prakiraan Belanja',
+  prakiraan: 'Prakiraan & Prediksi Stok',
 }
 
 const namaRole: Record<AuthUser['role'], string> = {
@@ -248,6 +248,7 @@ export default function App({ user, onKeluar }: Props) {
         <div className="info">
           <span className="resto">Sultaf Restaurant</span>
           <small>{namaRole[user.role]}</small>
+          {import.meta.env.VITE_LOCAL_DEMO === '1' && <small>Lingkungan uji · data latihan</small>}
         </div>
         <div className="header-aksi">
           <ThemeToggle tema={tema} onUbah={setTema} />
@@ -361,7 +362,7 @@ export default function App({ user, onKeluar }: Props) {
       />
 
       {(user.role === 'KOKI' || user.role === 'MANAJEMEN') && (
-        <ChatBot />
+        <ChatBot key={user.id} userId={user.id} canConfirmTelegram={user.role === 'MANAJEMEN'} />
       )}
     </div>
   )
