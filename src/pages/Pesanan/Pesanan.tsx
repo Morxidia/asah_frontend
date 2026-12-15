@@ -5,11 +5,13 @@ import ListRow from '../../components/ListRow/ListRow'
 import KonfirmasiBelanja from './KonfirmasiBelanja'
 import RiwayatPesanan from './RiwayatPesanan'
 import { qty, tgl } from '../../utils/Format'
+import { normalisasiStatus, TIPE_STATUS } from '../../utils/StatusPesanan'
 
 import type { Role } from '../../auth/role'
 
 import type {
   Barang,
+  BarangMasuk,
   BarangMasukBaru,
   FlowItemInput,
   Pesanan as PesananTipe,
@@ -27,10 +29,11 @@ type Props = {
   bahan: Barang[]
   suppliers: Supplier[]
   pesanan: PesananTipe[]
+  barangMasuk: BarangMasuk[]
   onBuatPesanan: (p: PesananBaru) => Promise<void>
   onAutoOrder: () => Promise<void>
   onHapusPesanan: (id: number) => Promise<void>
-  onToggleItemCheck: (idPesanan: number, idBarang: number) => Promise<void>
+  onTandaiOrdered: (id: number) => Promise<void>
   onTerimaMasuk: (m: BarangMasukBaru) => Promise<void>
 }
 
@@ -41,10 +44,11 @@ export default function Pesanan({
   bahan,
   suppliers,
   pesanan,
+  barangMasuk,
   onBuatPesanan,
   onAutoOrder,
   onHapusPesanan,
-  onToggleItemCheck,
+  onTandaiOrdered,
   onTerimaMasuk,
 }: Props) {
   const bolehBuatPesanan =
@@ -61,8 +65,8 @@ export default function Pesanan({
     void run(() => onHapusPesanan(id), 'Gagal menghapus pesanan')
   }
 
-  const bolehTerimaBarang =
-    role === 'LOGISTIK' || role === 'MANAJEMEN'
+  // Hanya Manajemen yang boleh meng-Acc bahwa barang sudah diterima.
+  const bolehTerimaBarang = role === 'MANAJEMEN'
 
   const [confirmOrderId, setConfirmOrderId] = useState<number | null>(null)
   const [tanggal, setTanggal] = useState(todayIso)
@@ -82,11 +86,30 @@ export default function Pesanan({
   const [lihatRiwayat, setLihatRiwayat] = useState(false)
   const [sukses, setSukses] = useState('')
 
-  const activeOrders = pesanan.filter(
+  // Pesanan yang sudah punya catatan penerimaan dianggap selesai,
+  // walau data pesanan belum sempat dimuat ulang dari server.
+  const sudahDiterima = new Set(
+    barangMasuk.map(m => m.id_pesanan).filter((id): id is number => id != null)
+  )
+
+  // Status yang ditampilkan selalu salah satu dari: draft, ordered, completed, cancelled.
+  const daftarPesanan: PesananTipe[] = pesanan.map(p => {
+    const status = normalisasiStatus(p.status)
+
+    return {
+      ...p,
+      status:
+        (status === 'draft' || status === 'ordered') && sudahDiterima.has(p.id)
+          ? 'completed'
+          : status,
+    }
+  })
+
+  const activeOrders = daftarPesanan.filter(
     p => p.status === 'ordered' || p.status === 'draft'
   )
 
-  const pastOrders = pesanan.filter(
+  const pastOrders = daftarPesanan.filter(
     p => p.status === 'completed' || p.status === 'cancelled'
   )
 
@@ -161,18 +184,22 @@ export default function Pesanan({
   if (selectedOrder && bolehTerimaBarang) {
     return (
       <KonfirmasiBelanja
+        key={selectedOrder.id}
         role={role}
         order={selectedOrder}
         suppliers={suppliers}
+        riwayatMasuk={barangMasuk}
         busy={busy}
         onBack={() => setConfirmOrderId(null)}
-        onToggleCheck={onToggleItemCheck}
         onConfirm={async payload => {
           setBusy(true)
 
           try {
             await onTerimaMasuk(payload)
             setConfirmOrderId(null)
+            setSukses(
+              `Pesanan #${payload.id_pesanan} sudah di-Acc dan masuk ke halaman Penerimaan.`
+            )
           } finally {
             setBusy(false)
           }
@@ -375,18 +402,30 @@ export default function Pesanan({
           <div className="pesrow" key={p.id}>
             <div className="pesrow-atas">
               <b>Pesanan #{p.id}</b>
-              <span className="listrow-tag warn">Menunggu</span>
+              <span className={`listrow-tag ${TIPE_STATUS[p.status]}`}>
+                {p.status}
+              </span>
             </div>
             <div className="pesrow-toko">
               {jumlahToko(p) > 1 ? 'Multi-toko' : p.nama_toko}
             </div>
             <small>{tgl(p.tanggal)}</small>
             <div className="pesrow-isi">{ringkas(p)}</div>
-            <small>
-              {p.items.filter(i => i.is_checked).length} dari {p.items.length} item dicek
-            </small>
             <div className="pesrow-aksi">
-            {bolehTerimaBarang && (
+            {bolehTerimaBarang && p.status === 'draft' && (
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () => onTandaiOrdered(p.id),
+                    'Gagal mengubah status pesanan.'
+                  )
+                }
+              >
+                Tandai ordered
+              </button>
+            )}
+            {bolehTerimaBarang && p.status === 'ordered' && (
               <button
                 disabled={busy}
                 onClick={() => setConfirmOrderId(p.id)}
@@ -394,7 +433,14 @@ export default function Pesanan({
                 Buka penerimaan
               </button>
             )}
-            {bolehHapusPesanan && (
+            {!bolehTerimaBarang && (
+              <small>
+                {p.status === 'draft'
+                  ? 'Draft: menunggu Manajemen mengubah ke ordered.'
+                  : 'Menunggu Acc penerimaan dari Manajemen.'}
+              </small>
+            )}
+            {bolehHapusPesanan && (role === 'MANAJEMEN' || p.status === 'draft') && (
               <button
                 className="ghost"
                 disabled={busy}
@@ -418,8 +464,8 @@ export default function Pesanan({
                 key={p.id}
                 judul={`Pesanan #${p.id} · ${jumlahToko(p) > 1 ? 'Multi-toko' : p.nama_toko}`}
                 sub={`${tgl(p.tanggal)} · ${ringkas(p)}`}
-                tag={p.status === 'completed' ? 'Selesai' : 'Dibatalkan'}
-                tipe={p.status === 'completed' ? 'ok' : 'warn'}
+                tag={p.status}
+                tipe={TIPE_STATUS[p.status]}
               />
             ))}
 

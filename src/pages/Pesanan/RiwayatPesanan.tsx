@@ -4,6 +4,7 @@ import ListRow from '../../components/ListRow/ListRow'
 
 import type { Pesanan as PesananTipe } from '../../types'
 import { qty, tgl } from '../../utils/Format'
+import { normalisasiStatus, TIPE_STATUS } from '../../utils/StatusPesanan'
 
 import '../Koki/Koki.css'
 import './Pesanan.css'
@@ -77,8 +78,8 @@ export default function RiwayatPesanan({ riwayat, onBack }: Props) {
             sub={`${tgl(p.tanggal)} · ${p.items
               .map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`)
               .join(', ')}`}
-            tag={p.status === 'completed' ? 'Selesai' : 'Dibatalkan'}
-            tipe={p.status === 'completed' ? 'ok' : 'warn'}
+            tag={normalisasiStatus(p.status)}
+            tipe={TIPE_STATUS[normalisasiStatus(p.status)]}
           />
         ))}
       </div>

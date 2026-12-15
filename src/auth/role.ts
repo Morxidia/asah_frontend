@@ -13,7 +13,6 @@ export const MENU_ROLE: Record<Role, readonly Tab[]> = {
   LOGISTIK: [
     'pesanan',
     'penerimaan',
-    'checklist',
     'supplier',
   ],
 
@@ -22,7 +21,6 @@ export const MENU_ROLE: Record<Role, readonly Tab[]> = {
     'koki',
     'pesanan',
     'penerimaan',
-    'checklist',
     'supplier',
     'analitik',
     'prakiraan',

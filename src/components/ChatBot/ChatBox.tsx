@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { api, ApiRequestError } from '../../services/api'
 import type { Pesan } from '../../types'
-import { kirimPesan } from './ChatService'
+import ChatCartPanel from './ChatCartPanel'
+import ChatComposer from './ChatComposer'
+import { conversationFor, newConversationFor } from './ChatService'
+import type { ChatCart, ChatCartItem, TelegramPreview } from '../../types/chat'
 import './ChatBot.css'
 
 const sapaan: Pesan = {
   id: 0,
   dari: 'bot',
-  teks: 'Halo! Saya asisten Sultaf Restaurant. Fitur ini masih dalam pengembangan.',
+  teks: 'Halo! Saya asisten Sultaf Restaurant. Saya bisa cek stok, cari supplier, dan siapkan draft belanja.',
 }
 
 const IkonChat = () => (
@@ -22,64 +26,171 @@ const IkonTutup = () => (
   </svg>
 )
 
-const IkonKirim = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M22 2L11 13" />
-    <path d="M22 2l-7 20-4-9-9-4z" />
-  </svg>
-)
+const errorText = (error: unknown, fallback: string) => error instanceof ApiRequestError ? error.message : fallback
 
-export default function ChatBot() {
+function latestCart(previous: ChatCart | null, next: ChatCart) {
+  return previous?.conversationId === next.conversationId && previous.version > next.version ? previous : next
+}
+
+export default function ChatBot({ userId }: { userId: number }) {
   const [buka, setBuka] = useState(false)
   const [pesan, setPesan] = useState<Pesan[]>([sapaan])
   const [teks, setTeks] = useState('')
-  const [mengetik, setMengetik] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [conversationId, setConversationId] = useState(() => conversationFor(userId))
+  const [cartSnapshot, setCart] = useState<ChatCart | null>(null)
+  const [cartOpen, setCartOpen] = useState(false)
+  const [cartError, setCartError] = useState('')
+  const [unsupported, setUnsupported] = useState(false)
+  const [reload, setReload] = useState(0)
+  const [removing, setRemoving] = useState<number | null>(null)
+  const [preview, setPreview] = useState<TelegramPreview | null>(null)
 
   const idBerikut = useRef(1)
+  const busyRef = useRef(false)
   const daftarRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const openRef = useRef<HTMLButtonElement>(null)
+  const cart = cartSnapshot?.conversationId === conversationId ? cartSnapshot : null
+  const activePreview = cart && preview?.version === cart.version ? preview : null
 
   useEffect(() => {
     const el = daftarRef.current
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-  }, [pesan, mengetik, buka])
+    if (el) el.scrollTop = el.scrollHeight
+  }, [pesan, busy, buka, cartOpen])
 
   useEffect(() => {
     if (!buka) return
     if (window.matchMedia('(min-width: 768px)').matches) inputRef.current?.focus()
     const tutupEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setBuka(false)
+      if (e.key === 'Escape') {
+        setBuka(false)
+        requestAnimationFrame(() => openRef.current?.focus())
+      }
     }
     window.addEventListener('keydown', tutupEsc)
     return () => window.removeEventListener('keydown', tutupEsc)
   }, [buka])
 
-  const kirim = async (e: FormEvent) => {
-    e.preventDefault()
-    const isi = teks.trim()
-    if (!isi || mengetik) return
+  useEffect(() => {
+    if (!buka) return
+    const controller = new AbortController()
+    api.chatCart(conversationId, controller.signal).then(({ cart: incoming }) => {
+      if (controller.signal.aborted) return
+      if (incoming?.conversationId === conversationId && Array.isArray(incoming.items)) {
+        setCart(previous => latestCart(previous, incoming))
+        setUnsupported(false)
+      } else {
+        setUnsupported(true)
+      }
+    }).catch(error => {
+      if (controller.signal.aborted) return
+      if (error instanceof ApiRequestError && [404, 405, 501].includes(error.status)) {
+        setUnsupported(true)
+      } else {
+        setCartError(errorText(error, 'Keranjang gagal dimuat.'))
+      }
+    })
+    return () => controller.abort()
+  }, [buka, conversationId, reload])
 
-    const baru: Pesan = { id: idBerikut.current++, dari: 'user', teks: isi }
-    const riwayat = [...pesan, baru]
-    setPesan(riwayat)
-    setTeks('')
-    setMengetik(true)
+  const addMessage = (dari: Pesan['dari'], isi: string) => {
+    const message = { id: idBerikut.current++, dari, teks: isi }
+    setPesan(messages => [...messages, message])
+  }
 
-    let jawaban: string
+  const runAction = async (action: () => Promise<void>) => {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
     try {
-      jawaban = await kirimPesan(isi, riwayat)
-    } catch {
-      jawaban = 'Maaf, terjadi kesalahan. Coba lagi sebentar lagi.'
+      await action()
+    } finally {
+      busyRef.current = false
+      setBusy(false)
     }
+  }
 
-    setPesan(p => [...p, { id: idBerikut.current++, dari: 'bot', teks: jawaban }])
-    setMengetik(false)
+  const sendChat = (isi: string, source: 'composer' | 'preview' | 'confirm') => runAction(async () => {
+    if (source === 'composer') {
+      addMessage('user', isi)
+      setTeks('')
+    } else setCartError('')
+    const isConfirmation = source === 'confirm' || /^konfirmasi\s+telegram\b/i.test(isi)
+    if (isConfirmation) setPreview(null)
+    try {
+      const result = await api.sendChat(isi, conversationId)
+      if (result.cart?.conversationId === conversationId) {
+        const incoming = result.cart
+        setCart(previous => latestCart(previous, incoming))
+        setCartError('')
+      }
+      if (result.telegram) {
+        setPreview(result.telegram)
+        setCartOpen(true)
+      } else {
+        addMessage('bot', result.jawaban || 'Asisten belum menerima jawaban yang bisa ditampilkan.')
+      }
+    } catch (error) {
+      addMessage('bot', isConfirmation
+        ? 'Status pengiriman belum bisa dipastikan. Cek grup Telegram sebelum mencoba lagi.'
+        : errorText(error, 'Pesan gagal diproses. Coba lagi sebentar lagi.'))
+    }
+  })
+
+  const kirim = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const isi = teks.trim()
+    if (isi) void sendChat(isi, 'composer')
+  }
+
+  const removeItem = (item: ChatCartItem) => runAction(async () => {
+    setRemoving(item.id)
+    setCartError('')
+    try {
+      const { cart: updated } = await api.deleteChatCartItem(item.id, conversationId)
+      setCart(previous => latestCart(previous, updated))
+      setPreview(null)
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 404) setReload(count => count + 1)
+      setCartError(errorText(error, 'Bahan gagal dihapus. Coba lagi sebentar lagi.'))
+    } finally {
+      setRemoving(null)
+    }
+  })
+
+  const confirmTelegram = () => {
+    if (!activePreview || busyRef.current) return
+    if (Date.now() >= Date.parse(activePreview.expiresAt)) {
+      setPreview(null)
+      setCartError('Pratinjau Telegram kedaluwarsa. Buat pratinjau baru untuk mengirim.')
+      return
+    }
+    void sendChat(`Konfirmasi Telegram ${activePreview.code}`, 'confirm')
+  }
+
+  const startConversation = () => {
+    if (busyRef.current) return
+    setConversationId(newConversationFor(userId))
+    setPesan([sapaan])
+    setTeks('')
+    setCart(null)
+    setCartOpen(false)
+    setCartError('')
+    setUnsupported(false)
+    setPreview(null)
+    inputRef.current?.focus()
+  }
+
+  const closeChat = () => {
+    setBuka(false)
+    requestAnimationFrame(() => openRef.current?.focus())
   }
 
   return (
     <>
       {!buka && (
-        <button className="cb-fab" onClick={() => setBuka(true)} aria-label="Buka chatbot">
+        <button ref={openRef} className="cb-fab" onClick={() => setBuka(true)} aria-label="Buka chatbot">
           <IkonChat />
         </button>
       )}
@@ -94,35 +205,40 @@ export default function ChatBot() {
                 <small>Asisten virtual</small>
               </div>
             </div>
-            <button className="cb-tutup" onClick={() => setBuka(false)} aria-label="Tutup chatbot">
+            <button className="cb-tutup" onClick={closeChat} aria-label="Tutup chatbot">
               <IkonTutup />
             </button>
           </header>
 
-          <div className="cb-daftar" ref={daftarRef} aria-live="polite">
+          <div className="cb-toolbar">
+            <button type="button" className="ghost" onClick={startConversation} disabled={busy}>Percakapan baru</button>
+            <button type="button" className="ghost" aria-expanded={cartOpen} onClick={() => setCartOpen(open => !open)}>
+              Keranjang{cart ? ` (${cart.items.length})` : ''}
+            </button>
+          </div>
+          {cartOpen && (
+            <ChatCartPanel cart={cart} error={cartError} unsupported={unsupported && !cart} busy={busy}
+              removing={removing} preview={activePreview} onRemove={removeItem}
+              onPreview={() => void sendChat('Kirim keranjang ke Telegram', 'preview')}
+              onConfirm={confirmTelegram} onCancel={() => setPreview(null)}
+              onRetry={() => {
+                setCartError('')
+                setReload(count => count + 1)
+              }} />
+          )}
+
+          <div className="cb-daftar" ref={daftarRef} role="log" aria-label="Riwayat percakapan">
             {pesan.map(p => (
               <div key={p.id} className={`cb-pesan ${p.dari}`}>{p.teks}</div>
             ))}
-            {mengetik && (
+            {busy && removing === null && (
               <div className="cb-pesan bot cb-ketik" aria-label="Bot sedang mengetik">
                 <i /><i /><i />
               </div>
             )}
           </div>
 
-          <form className="cb-form" onSubmit={kirim}>
-            <input
-              ref={inputRef}
-              className="cb-input"
-              value={teks}
-              onChange={e => setTeks(e.target.value)}
-              placeholder="Tulis pesan…"
-              aria-label="Tulis pesan"
-            />
-            <button type="submit" className="cb-kirim" disabled={!teks.trim() || mengetik} aria-label="Kirim">
-              <IkonKirim />
-            </button>
-          </form>
+          <ChatComposer value={teks} blocked={busy} inputRef={inputRef} onChange={setTeks} onSubmit={kirim} />
         </section>
       )}
     </>

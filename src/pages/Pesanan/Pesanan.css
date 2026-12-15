@@ -44,15 +44,6 @@
   border-bottom: 0;
 }
 
-.conf-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .conf-inputs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -239,4 +230,27 @@
   .ord-aksi {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+.conf-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.conf-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--mut);
+  font-size: 12px;
+}
+
+.conf-hint button {
+  padding: 4px 10px;
+  min-height: 28px;
+  font-size: 12px;
 }

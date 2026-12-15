@@ -66,16 +66,6 @@ const menu: Item[] = [
     ),
   },
   {
-    id: 'checklist',
-    label: 'Checklist terima',
-    ikon: (
-      <Ikon>
-        <path d="M9 11l3 3 8-8" />
-        <path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9" />
-      </Ikon>
-    ),
-  },
-  {
     id: 'supplier',
     label: 'Bahan & Toko',
     ikon: (
@@ -120,7 +110,7 @@ const IkonLainnya = (
 )
 
 /** Menu yang dilipat ke "Lainnya" untuk Manajemen (menu terlalu padat di HP). */
-const LIPAT: Tab[] = ['checklist', 'supplier', 'analitik', 'prakiraan']
+const LIPAT: Tab[] = ['supplier', 'analitik', 'prakiraan']
 
 type Props = {
   aktif: Tab
