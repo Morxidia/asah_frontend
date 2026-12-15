@@ -1,0 +1,67 @@
+.prakiraan-pilihan,
+.stok-pencarian,
+.stok-halaman {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stok-pencarian input {
+  flex: 1;
+  min-width: 0;
+}
+
+.stok-kartu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+}
+
+.stok-kartu h2 {
+  margin: 0 0 10px;
+}
+
+.stok-aktual p,
+.stok-kosong {
+  margin: 4px 0 0;
+}
+
+.stok-skenario {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+
+.stok-skenario dl {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.stok-skenario dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.stok-skenario dt,
+.stok-kosong {
+  color: var(--mut);
+}
+
+.stok-skenario dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.stok-skenario summary {
+  cursor: pointer;
+}
+
+.stok-halaman {
+  justify-content: space-between;
+  margin-top: 12px;
+}

@@ -32,7 +32,7 @@ function latestCart(previous: ChatCart | null, next: ChatCart) {
   return previous?.conversationId === next.conversationId && previous.version > next.version ? previous : next
 }
 
-export default function ChatBot({ userId }: { userId: number }) {
+export default function ChatBot({ userId, canConfirmTelegram }: { userId: number; canConfirmTelegram: boolean }) {
   const [buka, setBuka] = useState(false)
   const [pesan, setPesan] = useState<Pesan[]>([sapaan])
   const [teks, setTeks] = useState('')
@@ -218,8 +218,8 @@ export default function ChatBot({ userId }: { userId: number }) {
           </div>
           {cartOpen && (
             <ChatCartPanel cart={cart} error={cartError} unsupported={unsupported && !cart} busy={busy}
-              removing={removing} preview={activePreview} onRemove={removeItem}
-              onPreview={() => void sendChat('Kirim keranjang ke Telegram', 'preview')}
+              removing={removing} preview={activePreview} canConfirmTelegram={canConfirmTelegram} onRemove={removeItem}
+              onPreview={() => void sendChat(canConfirmTelegram ? 'Kirim keranjang ke Telegram' : 'Kirim ke manajemen', 'preview')}
               onConfirm={confirmTelegram} onCancel={() => setPreview(null)}
               onRetry={() => {
                 setCartError('')
