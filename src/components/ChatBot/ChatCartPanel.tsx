@@ -11,6 +11,7 @@ type Props = {
   busy: boolean
   removing: number | null
   preview: TelegramPreview | null
+  canConfirmTelegram: boolean
   onRemove: (item: ChatCartItem) => void
   onPreview: () => void
   onConfirm: () => void
@@ -19,7 +20,7 @@ type Props = {
 }
 
 export default function ChatCartPanel({
-  cart, error, unsupported, busy, removing, preview, onRemove, onPreview, onConfirm, onCancel, onRetry,
+  cart, error, unsupported, busy, removing, preview, canConfirmTelegram, onRemove, onPreview, onConfirm, onCancel, onRetry,
 }: Props) {
   const titleId = useId()
   const previewTitle = useRef<HTMLHeadingElement>(null)
@@ -45,7 +46,9 @@ export default function ChatCartPanel({
           <div className="cb-preview-text">{preview.preview}</div>
           <div className="cb-cart-actions">
             <button type="button" className="ghost" onClick={onCancel} disabled={busy}>Kembali</button>
-            <button type="button" onClick={onConfirm} disabled={busy}>Konfirmasi kirim</button>
+            {canConfirmTelegram
+              ? <button type="button" onClick={onConfirm} disabled={busy}>Konfirmasi kirim</button>
+              : <span>Pengiriman perlu konfirmasi Manajemen.</span>}
           </div>
         </section>
       ) : (
@@ -65,7 +68,9 @@ export default function ChatCartPanel({
               </li>
             ))}
           </ul>
-          <button type="button" onClick={onPreview} disabled={busy}>Kirim ke Telegram</button>
+          <button type="button" onClick={onPreview} disabled={busy}>
+            {canConfirmTelegram ? 'Pratinjau Telegram' : 'Ajukan ke Manajemen'}
+          </button>
         </>
       )}
     </section>

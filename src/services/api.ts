@@ -12,9 +12,11 @@ import type {
   SupplierBaru,
 } from '../types'
 import type { ChatCart, ChatResponse } from '../types/chat'
+import type { StockForecastPage } from '../types/stockForecast'
 
 const TOKEN_KEY = 'asah_kece_token'
 export const SESI_HABIS = 'asah-kece:sesi-habis'
+let sessionToken: string | null | undefined
 
 export type AuthUser = {
   id: number
@@ -38,15 +40,22 @@ export class ApiRequestError extends Error {
 }
 
 function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+  if (sessionToken !== undefined) return sessionToken
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
 }
 
-function saveToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token)
-}
-
-function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY)
+function setToken(token: string | null): void {
+  try {
+    if (token === null) localStorage.removeItem(TOKEN_KEY)
+    else localStorage.setItem(TOKEN_KEY, token)
+    sessionToken = undefined
+  } catch {
+    sessionToken = token
+  }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -68,7 +77,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     if (res.status === 401 && path !== '/api/auth/login') {
-      clearToken()
+      setToken(null)
       window.dispatchEvent(new Event(SESI_HABIS))
     }
 
@@ -78,7 +87,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data
 }
 
-/** Ambil angka harga dari respons: `12000`, `{ harga_satuan }`, `{ harga }`, atau `{ unit_price }`. */
+async function list<T>(path: string): Promise<T[]> {
+  const data = await request<T[]>(path)
+  if (!Array.isArray(data)) throw new ApiRequestError(200, 'Format daftar dari server tidak valid.')
+  return data
+}
+
 function ekstrakHarga(data: unknown): number | null {
   if (typeof data === 'number') return Number.isFinite(data) ? data : null
 
@@ -95,6 +109,9 @@ function ekstrakHarga(data: unknown): number | null {
 }
 
 export const api = {
+  stockForecast: (search: string, page: number, demo: boolean, signal?: AbortSignal) =>
+    request<StockForecastPage>('/api/v1/inventory/forecast?' + new URLSearchParams({ search, page: String(page), ...(demo ? { demo: "true" } : {}) }), { signal }),
+
   // Autentikasi
   hasToken: (): boolean => getToken() !== null,
 
@@ -104,7 +121,7 @@ export const api = {
       body: JSON.stringify({ username, password }),
     })
 
-    saveToken(result.token)
+    setToken(result.token)
     return result.user
   },
 
@@ -114,11 +131,11 @@ export const api = {
   },
 
   logout: (): void => {
-    clearToken()
+    setToken(null)
   },
 
   // Toko / Supplier
-  listToko: () => request<Supplier[]>('/api/toko'),
+  listToko: () => list<Supplier>('/api/toko'),
   createToko: (body: SupplierBaru) =>
     request<Supplier>('/api/toko', {
       method: 'POST',
@@ -140,7 +157,7 @@ export const api = {
     }),
 
   // Barang
-  listBarang: () => request<Barang[]>('/api/barang'),
+  listBarang: () => list<Barang>('/api/barang'),
   createBarang: (body: BarangBaru) =>
     request<Barang>('/api/barang', {
       method: 'POST',
@@ -152,7 +169,7 @@ export const api = {
     ekstrakHarga(await request<unknown>(`/api/barang/${idBarang}/toko/${idToko}/harga`)),
 
   // Alur Barang: Pesanan -> Barang Masuk -> Barang Digunakan
-  listPesanan: () => request<Pesanan[]>('/api/pesanan'),
+  listPesanan: () => list<Pesanan>('/api/pesanan'),
   createPesanan: (body: PesananBaru) =>
     request<Pesanan>('/api/pesanan', {
       method: 'POST',
@@ -172,14 +189,14 @@ export const api = {
       method: 'POST',
     }),
 
-  listBarangMasuk: () => request<BarangMasuk[]>('/api/barang-masuk'),
+  listBarangMasuk: () => list<BarangMasuk>('/api/barang-masuk'),
   createBarangMasuk: (body: BarangMasukBaru) =>
     request<BarangMasuk>('/api/barang-masuk', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
 
-  listBarangDigunakan: () => request<BarangDigunakan[]>('/api/barang-digunakan'),
+  listBarangDigunakan: () => list<BarangDigunakan>('/api/barang-digunakan'),
   createBarangDigunakan: (body: BarangDigunakanBaru) =>
     request<BarangDigunakan>('/api/barang-digunakan', {
       method: 'POST',

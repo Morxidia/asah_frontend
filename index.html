@@ -1,13 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sultaf Restaurant</title>
+    <style>
+      #root:not(:empty) + #app-startup { display: none; }
+      #app-startup {
+        color-scheme: light dark;
+        color: CanvasText;
+        background: Canvas;
+        font: 1rem/1.5 system-ui, sans-serif;
+        padding: 1rem;
+        max-width: 36rem;
+        margin: 2rem auto;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <main id="app-startup">
+      <h1>Sultaf Restaurant</h1>
+      <p>Halaman sedang dimuat. Kalau belum tampil, coba muat ulang.</p>
+      <a href="./">Muat ulang halaman</a>
+    </main>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
