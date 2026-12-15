@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import ListRow from '../ListRow/ListRow'
+import { normalisasiStatus, TIPE_STATUS } from '../../utils/StatusPesanan'
 
 import type { Role } from '../../auth/role'
 import type {
@@ -245,8 +246,8 @@ export default function SupplierDetail({
             sub={p.items.map(i =>
               `${i.nama_barang} (${i.jumlah} ${i.satuan})`
             ).join(', ')}
-            tag={p.status === 'completed' ? 'Selesai' : 'Menunggu'}
-            tipe={p.status === 'completed' ? 'ok' : 'warn'}
+            tag={normalisasiStatus(p.status)}
+            tipe={TIPE_STATUS[normalisasiStatus(p.status)]}
           />
         ))}
       </div>

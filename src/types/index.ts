@@ -3,7 +3,6 @@ export type Tab =
   | 'koki'
   | 'pesanan'
   | 'penerimaan'
-  | 'checklist'
   | 'supplier'
   | 'analitik'
   | 'prakiraan'
@@ -67,16 +66,17 @@ export type FlowLineItem = {
   satuan: string
   jumlah: number
   estimasi_harga_satuan?: number
-  is_checked?: boolean
   harga_dibayar?: number
 }
+
+export type StatusPesanan = 'draft' | 'ordered' | 'completed' | 'cancelled'
 
 export type Pesanan = {
   id: number
   id_toko: number | null
   nama_toko: string
   tanggal: string
-  status: 'draft' | 'ordered' | 'completed' | 'cancelled'
+  status: StatusPesanan
   estimasi_total?: number
   catatan: string
   items: FlowLineItem[]
@@ -86,6 +86,7 @@ export type PesananBaru = {
   id_toko?: number | null
   tanggal?: string
   catatan?: string
+  status?: Extract<StatusPesanan, 'draft' | 'ordered'>
   items: FlowItemInput[]
 }
 
@@ -121,12 +122,6 @@ export type BarangDigunakanBaru = {
   tanggal?: string
   catatan?: string
   items: FlowItemInput[]
-}
-
-export type CekItem = {
-  id: number
-  teks: string
-  selesai: boolean
 }
 
 export type Pesan = {

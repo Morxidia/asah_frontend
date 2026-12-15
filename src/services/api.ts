@@ -5,9 +5,9 @@ import type {
   BarangDigunakanBaru,
   BarangMasuk,
   BarangMasukBaru,
-  CekItem,
   Pesanan,
   PesananBaru,
+  StatusPesanan,
   Supplier,
   SupplierBaru,
 } from '../types'
@@ -78,6 +78,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data
 }
 
+/** Ambil angka harga dari respons: `12000`, `{ harga_satuan }`, `{ harga }`, atau `{ unit_price }`. */
+function ekstrakHarga(data: unknown): number | null {
+  if (typeof data === 'number') return Number.isFinite(data) ? data : null
+
+  if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>
+
+    for (const kunci of ['harga_satuan', 'harga', 'unit_price']) {
+      const nilai = obj[kunci]
+      if (typeof nilai === 'number' && Number.isFinite(nilai)) return nilai
+    }
+  }
+
+  return null
+}
+
 export const api = {
   // Autentikasi
   hasToken: (): boolean => getToken() !== null,
@@ -131,6 +147,10 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  /** Harga satuan (untuk 1 satuan barang) di sebuah toko. `null` bila belum ada harga. */
+  getHargaBarangToko: async (idBarang: number, idToko: number): Promise<number | null> =>
+    ekstrakHarga(await request<unknown>(`/api/barang/${idBarang}/toko/${idToko}/harga`)),
+
   // Alur Barang: Pesanan -> Barang Masuk -> Barang Digunakan
   listPesanan: () => request<Pesanan[]>('/api/pesanan'),
   createPesanan: (body: PesananBaru) =>
@@ -142,13 +162,14 @@ export const api = {
     request<{ ok: boolean }>(`/api/pesanan/${id}`, {
       method: 'DELETE',
     }),
+  updatePesananStatus: (id: number, status: StatusPesanan) =>
+    request<Pesanan>(`/api/pesanan/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
   autoOrderLowStock: () =>
     request<Pesanan>('/api/pesanan/auto-low-stock', {
       method: 'POST',
-    }),
-  toggleOrderItemCheck: (idPesanan: number, idBarang: number) =>
-    request<{ is_checked: boolean }>(`/api/pesanan/${idPesanan}/items/${idBarang}/check`, {
-      method: 'PATCH',
     }),
 
   listBarangMasuk: () => request<BarangMasuk[]>('/api/barang-masuk'),
@@ -163,18 +184,6 @@ export const api = {
     request<BarangDigunakan>('/api/barang-digunakan', {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
-
-  // Checklist
-  listChecklist: () => request<CekItem[]>('/api/checklist'),
-  createChecklist: (teks: string) =>
-    request<CekItem>('/api/checklist', {
-      method: 'POST',
-      body: JSON.stringify({ teks }),
-    }),
-  toggleChecklist: (id: number) =>
-    request<CekItem>(`/api/checklist/${id}/toggle`, {
-      method: 'PATCH',
     }),
 
   // Chatbot

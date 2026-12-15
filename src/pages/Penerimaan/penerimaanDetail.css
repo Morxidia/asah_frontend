@@ -1,0 +1,98 @@
+.pd-kepala {
+  margin-bottom: 4px;
+}
+
+.pd-judul {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pd-info {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pd-info > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.pd-info dt {
+  color: var(--mut);
+}
+
+.pd-info dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.pd-baris {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pd-baris:last-of-type {
+  border-bottom: 0;
+}
+
+.pd-baris > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pd-baris small {
+  color: var(--mut);
+  font-size: 12px;
+}
+
+.pd-jumlah {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.pd-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.pd-aksi {
+  display: flex;
+  gap: 8px;
+}
+
+.pd-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pd-btn.wa {
+  background: var(--ok);
+}
+
+.pd-btn.tg {
+  background: var(--pri);
+}

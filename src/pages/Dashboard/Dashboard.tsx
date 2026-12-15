@@ -3,12 +3,12 @@ import type {
   Barang,
   BarangDigunakan,
   BarangMasuk,
-  CekItem,
   Pesanan,
   Supplier,
   Tab,
 } from '../../types'
 import { qty, statusStok, tgl } from '../../utils/Format'
+import { normalisasiStatus } from '../../utils/StatusPesanan'
 import './Dashboard.css'
 
 type Props = {
@@ -17,7 +17,6 @@ type Props = {
   pesanan: Pesanan[]
   barangMasuk: BarangMasuk[]
   barangDigunakan: BarangDigunakan[]
-  cek: CekItem[]
   onBuka: (tab: Tab) => void
 }
 
@@ -35,7 +34,6 @@ export default function Dashboard({
   pesanan,
   barangMasuk,
   barangDigunakan,
-  cek,
   onBuka,
 }: Props) {
   const menipis = bahan
@@ -43,12 +41,14 @@ export default function Dashboard({
     .sort((a, b) => Number(b.stock <= 0) - Number(a.stock <= 0))
   const habis = menipis.filter(b => b.stock <= 0).length
 
-  const pesananMenunggu = pesanan.filter(p => p.status === 'ordered' || p.status === 'draft')
+  const pesananMenunggu = pesanan.filter(p => {
+    const status = normalisasiStatus(p.status)
+    return status === 'ordered' || status === 'draft'
+  })
   const pendingIds = new Set(pesananMenunggu.flatMap(p => p.items.map(i => i.id_barang)))
   const sudahDipesan = menipis.filter(b => pendingIds.has(b.id)).length
   const tertua = pesananMenunggu.map(p => p.tanggal).sort()[0]
 
-  const cekSelesai = cek.filter(c => c.selesai).length
   const tokoAktif = supplier.filter(s => s.aktif !== false).length
   const stokAman = bahan.length - menipis.length
 
@@ -134,7 +134,6 @@ export default function Dashboard({
 
       <h2>Ringkasan</h2>
       <div className="card dash-ringkasan">
-        <div><span>Checklist terima</span><b>{cekSelesai} dari {cek.length} selesai</b></div>
         <div><span>Toko aktif</span><b>{tokoAktif} dari {supplier.length}</b></div>
         <div><span>Stok aman</span><b>{stokAman} bahan</b></div>
       </div>

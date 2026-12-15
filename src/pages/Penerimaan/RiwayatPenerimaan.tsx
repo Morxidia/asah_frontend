@@ -11,10 +11,11 @@ const PER_HALAMAN = 10
 
 type Props = {
   riwayat: BarangMasuk[]
+  onPilih: (id: number) => void
   onBack: () => void
 }
 
-export default function RiwayatPenerimaan({ riwayat, onBack }: Props) {
+export default function RiwayatPenerimaan({ riwayat, onPilih, onBack }: Props) {
   const [cari, setCari] = useState('')
   const [halaman, setHalaman] = useState(0)
 
@@ -78,6 +79,7 @@ export default function RiwayatPenerimaan({ riwayat, onBack }: Props) {
               .join(', ')}`}
             tag="Diterima"
             tipe="ok"
+            onClick={() => onPilih(m.id)}
           />
         ))}
       </div>

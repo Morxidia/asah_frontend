@@ -7,8 +7,6 @@ import type {
   BarangBaru,
   BarangDigunakan,
   BarangDigunakanBaru,
-  BarangMasuk,
-  BarangMasukBaru,
   Pesanan,
   PesananBaru,
   Supplier,
@@ -23,11 +21,9 @@ type Props = {
   bahan: Barang[]
   suppliers: Supplier[]
   pesanan: Pesanan[]
-  barangMasuk: BarangMasuk[]
   barangDigunakan: BarangDigunakan[]
   onTambahBarang: (b: BarangBaru) => Promise<void>
   onBuatPesanan: (p: PesananBaru) => Promise<void>
-  onTerimaMasuk: (m: BarangMasukBaru) => Promise<void>
   onCatatDipakai: (d: BarangDigunakanBaru) => Promise<void>
 }
 
@@ -36,11 +32,9 @@ export default function Koki({
   bahan,
   suppliers,
   pesanan,
-  barangMasuk,
   barangDigunakan,
   onTambahBarang,
   onBuatPesanan,
-  onTerimaMasuk,
   onCatatDipakai,
 }: Props) {
   const [error, setError] = useState('')
@@ -59,14 +53,12 @@ export default function Koki({
         bahan={bahan}
         suppliers={suppliers}
         pesanan={pesanan}
-        barangMasuk={barangMasuk}
         barangDigunakan={barangDigunakan}
         busy={busy}
         onBusy={setBusy}
         onError={setError}
         onTambahBarang={onTambahBarang}
         onBuatPesanan={onBuatPesanan}
-        onTerimaMasuk={onTerimaMasuk}
         onCatatDipakai={onCatatDipakai}
       />
     </>

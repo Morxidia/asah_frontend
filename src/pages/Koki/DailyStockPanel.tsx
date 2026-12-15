@@ -5,6 +5,7 @@ import ListRow from '../../components/ListRow/ListRow'
 import BahanForm from '../../components/BahanForm/BahanForm'
 import StokRow from '../../components/StokRow/StokRow'
 import { qty, statusStok, tgl } from '../../utils/Format'
+import { normalisasiStatus } from '../../utils/StatusPesanan'
 import FlowItemsEditor from './FlowItemsEditor'
 
 import type {
@@ -12,8 +13,6 @@ import type {
   BarangBaru,
   BarangDigunakan,
   BarangDigunakanBaru,
-  BarangMasuk,
-  BarangMasukBaru,
   FlowItemInput,
   Pesanan,
   PesananBaru,
@@ -22,21 +21,19 @@ import type {
 
 import type { Role } from '../../auth/role'
 
-type DailyTab = 'stok' | 'masuk' | 'dipakai'
+type DailyTab = 'stok' | 'dipakai'
 
 type Props = {
   role: Role
   bahan: Barang[]
   suppliers: Supplier[]
   pesanan: Pesanan[]
-  barangMasuk: BarangMasuk[]
   barangDigunakan: BarangDigunakan[]
   busy: boolean
   onBusy: (b: boolean) => void
   onError: (msg: string) => void
   onTambahBarang: (b: BarangBaru) => Promise<void>
   onBuatPesanan: (p: PesananBaru) => Promise<void>
-  onTerimaMasuk: (m: BarangMasukBaru) => Promise<void>
   onCatatDipakai: (d: BarangDigunakanBaru) => Promise<void>
 }
 
@@ -47,28 +44,17 @@ export default function DailyStockPanel({
   bahan,
   suppliers,
   pesanan,
-  barangMasuk,
   barangDigunakan,
   busy,
   onBusy,
   onError,
   onTambahBarang,
   onBuatPesanan,
-  onTerimaMasuk,
   onCatatDipakai,
 }: Props) {
   const [sub, setSub] = useState<DailyTab>('stok')
   const [formBarang, setFormBarang] = useState(false)
   const [sukses, setSukses] = useState('')
-
-  const [masukTokoId, setMasukTokoId] = useState<number>(
-    suppliers[0]?.id ?? 0
-  )
-  const [masukTanggal, setMasukTanggal] = useState(todayIso)
-  const [masukCatatan, setMasukCatatan] = useState('')
-  const [masukItems, setMasukItems] = useState<FlowItemInput[]>(
-    bahan[0] ? [{ id_barang: bahan[0].id, jumlah: 1 }] : []
-  )
 
   const [pakaiTanggal, setPakaiTanggal] = useState(todayIso)
   const [pakaiCatatan, setPakaiCatatan] = useState('')
@@ -78,7 +64,10 @@ export default function DailyStockPanel({
 
   const pendingBarangIds = new Set(
     pesanan
-      .filter(p => p.status === 'ordered' || p.status === 'draft')
+      .filter(p => {
+        const status = normalisasiStatus(p.status)
+        return status === 'ordered' || status === 'draft'
+      })
       .flatMap(p => p.items.map(i => i.id_barang))
   )
 
@@ -107,45 +96,6 @@ export default function DailyStockPanel({
     } catch (err) {
       onError(
         err instanceof Error ? err.message : 'Gagal membuat pesanan.'
-      )
-    } finally {
-      onBusy(false)
-    }
-  }
-
-  const submitMasuk = async (e: FormEvent) => {
-    e.preventDefault()
-
-    if (role !== 'MANAJEMEN') {
-      onError('Anda tidak memiliki izin mencatat barang masuk di Stok Harian.')
-      return
-    }
-
-    const idToko = masukTokoId || suppliers[0]?.id
-
-    if (!idToko) {
-      return onError('Pilih toko terlebih dahulu.')
-    }
-
-    onError('')
-    setSukses('')
-    onBusy(true)
-
-    try {
-      await onTerimaMasuk({
-        id_toko: idToko,
-        tanggal: masukTanggal,
-        catatan: masukCatatan,
-        items: masukItems,
-      })
-
-      setMasukCatatan('')
-      setSukses('Barang masuk tersimpan. Stok sudah ditambah.')
-    } catch (err) {
-      onError(
-        err instanceof Error
-          ? err.message
-          : 'Gagal mencatat barang masuk.'
       )
     } finally {
       onBusy(false)
@@ -195,7 +145,7 @@ export default function DailyStockPanel({
   return (
     <>
       <div
-        className={`koki-subtabs${role === 'MANAJEMEN' ? ' tiga' : ''}`}
+        className="koki-subtabs"
         role="tablist"
         aria-label="Stok harian"
       >
@@ -205,15 +155,6 @@ export default function DailyStockPanel({
         >
           Stok Gudang
         </button>
-
-        {role === 'MANAJEMEN' && (
-          <button
-            className={sub === 'masuk' ? 'act' : ''}
-            onClick={() => { setSub('masuk'); setSukses('') }}
-          >
-            Barang Masuk
-          </button>
-        )}
 
         <button
           className={sub === 'dipakai' ? 'act' : ''}
@@ -285,84 +226,6 @@ export default function DailyStockPanel({
                 </StokRow>
               )
             })}
-          </div>
-        </>
-      )}
-
-      {sub === 'masuk' && role === 'MANAJEMEN' && (
-        <>
-          <form className="card flow-form" onSubmit={submitMasuk}>
-            <h3>Catat barang masuk</h3>
-
-            <div className="flow-grid">
-              <label className="flow-field">
-                Toko
-                <select
-                  value={masukTokoId || suppliers[0]?.id || ''}
-                  onChange={e => setMasukTokoId(Number(e.target.value))}
-                >
-                  {suppliers.map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.nama}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flow-field">
-                Tanggal
-                <input
-                  type="date"
-                  value={masukTanggal}
-                  onChange={e => setMasukTanggal(e.target.value)}
-                />
-              </label>
-            </div>
-
-            <label className="flow-field">
-              Catatan (opsional)
-              <input
-                value={masukCatatan}
-                onChange={e => setMasukCatatan(e.target.value)}
-                placeholder="Contoh: Kiriman pagi"
-              />
-            </label>
-
-            <div className="flow-field">
-              <span>Barang masuk</span>
-              <FlowItemsEditor
-                barang={bahan}
-                items={masukItems}
-                onChange={setMasukItems}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={busy || bahan.length === 0}
-            >
-              {busy ? 'Menyimpan…' : 'Simpan barang masuk'}
-            </button>
-          </form>
-
-          <h2>Riwayat barang masuk</h2>
-
-          <div className="card">
-            {barangMasuk.length === 0 && (
-              <div className="flow-kosong">
-                Belum ada barang masuk.
-              </div>
-            )}
-
-            {barangMasuk.map(m => (
-              <ListRow
-                key={m.id}
-                judul={`Diterima dari ${m.nama_toko}`}
-                sub={`${tgl(m.tanggal)} · ${m.items.map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`).join(', ')}`}
-                tag="Masuk"
-                tipe="ok"
-              />
-            ))}
           </div>
         </>
       )}

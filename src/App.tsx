@@ -7,7 +7,6 @@ import ThemeToggle from './components/Theme/Theme'
 import Dashboard from './pages/Dashboard/Dashboard'
 import Koki from './pages/Koki/Koki'
 import PesananPage from './pages/Pesanan/Pesanan'
-import Checklist from './pages/Checklist/Checklist'
 import Supplier from './pages/Supplier/Supplier'
 import Prakiraan from './pages/Prakiraan/Prakiraan'
 import ChatBot from './components/ChatBot/ChatBox'
@@ -19,7 +18,6 @@ import type {
   BarangDigunakanBaru,
   BarangMasuk,
   BarangMasukBaru,
-  CekItem,
   Pesanan,
   PesananBaru,
   Supplier as SupplierTipe,
@@ -28,13 +26,27 @@ import type {
   Tema,
 } from './types'
 
-const ANALITIK_URL = import.meta.env.VITE_ANALYTICS_URL as string | undefined
+// Alamat dashboard analitik (Streamlit). VITE_ANALYTICS_URL didahulukan bila diisi.
+const ANALITIK_URL =
+  (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ||
+  'https://asahds-tpopynu9jaidu2yvv6x4mb.streamlit.app'
+
+/** Tambahkan parameter embed Streamlit agar tampil rapi di dalam iframe dan mengikuti tema aplikasi. */
+const urlEmbed = (url: string, tema: Tema): string => {
+  try {
+    const u = new URL(url)
+    u.searchParams.set('embed', 'true')
+    u.searchParams.set('embed_options', tema === 'gelap' ? 'dark_theme' : 'light_theme')
+    return u.toString()
+  } catch {
+    return url
+  }
+}
 
 const judul: Record<Tab, string> = {
   dashboard: 'Dashboard',
   koki: 'Stok Harian',
   pesanan: 'Pesanan & Belanja',
-  checklist: 'Checklist Penerimaan Barang',
   penerimaan: 'Penerimaan Barang',
   supplier: 'Master Bahan & Toko',
   analitik: 'Analitik Belanja',
@@ -64,9 +76,6 @@ const fetchAllData = (role: AuthUser['role']) => {
   const bolehLihatStokHarian =
     role === 'KOKI' || role === 'MANAJEMEN'
 
-  const bolehLihatChecklist =
-    role === 'LOGISTIK' || role === 'MANAJEMEN'
-
   return Promise.all([
     api.listToko(),
     api.listBarang(),
@@ -79,10 +88,6 @@ const fetchAllData = (role: AuthUser['role']) => {
     bolehLihatStokHarian
       ? api.listBarangDigunakan()
       : Promise.resolve<BarangDigunakan[]>([]),
-
-    bolehLihatChecklist
-      ? api.listChecklist()
-      : Promise.resolve<CekItem[]>([]),
   ])
 }
 
@@ -90,7 +95,6 @@ type Props = { user: AuthUser; onKeluar: () => void }
 
 export default function App({ user, onKeluar }: Props) {
   const [tab, setTab] = useState<Tab>(TAB_AWAL[user.role])
-  const [cek, setCek] = useState<CekItem[]>([])
   const [suppliers, setSuppliers] = useState<SupplierTipe[]>([])
   const [bahan, setBahan] = useState<Barang[]>([])
   const [pesanan, setPesanan] = useState<Pesanan[]>([])
@@ -117,14 +121,13 @@ export default function App({ user, onKeluar }: Props) {
 
   const muatSemua = useCallback(async () => {
     try {
-      const [t, b, p, m, d, c] = await fetchAllData(user.role)
+      const [t, b, p, m, d] = await fetchAllData(user.role)
       setApiError('')
       setSuppliers(t)
       setBahan(b)
       setPesanan(p)
       setBarangMasuk(m)
       setBarangDigunakan(d)
-      setCek(c)
     } catch (err) {
       setApiError(
         err instanceof Error
@@ -139,7 +142,7 @@ export default function App({ user, onKeluar }: Props) {
   useEffect(() => {
     let active = true
     fetchAllData(user.role)
-      .then(([t, b, p, m, d, c]) => {
+      .then(([t, b, p, m, d]) => {
         if (!active) return
         setApiError('')
         setSuppliers(t)
@@ -147,7 +150,6 @@ export default function App({ user, onKeluar }: Props) {
         setPesanan(p)
         setBarangMasuk(m)
         setBarangDigunakan(d)
-        setCek(c)
       })
       .catch(err => {
         if (!active) return
@@ -165,24 +167,26 @@ export default function App({ user, onKeluar }: Props) {
     }
   }, [user.role])
 
-  const toggleCek = async (id: number) => {
-    const updated = await api.toggleChecklist(id)
-    setCek(c => c.map(x => (x.id === id ? updated : x)))
-  }
-
-  const tambahCek = async (teks: string) => {
-    const created = await api.createChecklist(teks)
-    setCek(c => [...c, created])
-  }
-
   const tambahBarang = async (b: BarangBaru) => {
     const created = await api.createBarang(b)
     setBahan(d => [...d, created])
   }
 
+  // API selalu membuat pesanan baru sebagai draft. Untuk Manajemen, langsung
+  // dinaikkan ke ordered lewat PATCH /api/pesanan/:id/status.
   const buatPesanan = async (p: PesananBaru) => {
     const created = await api.createPesanan(p)
     setPesanan(d => [created, ...d])
+
+    if (user.role === 'MANAJEMEN') {
+      const ordered = await api.updatePesananStatus(created.id, 'ordered')
+      setPesanan(d => d.map(x => (x.id === ordered.id ? ordered : x)))
+    }
+  }
+
+  const tandaiOrdered = async (id: number) => {
+    const updated = await api.updatePesananStatus(id, 'ordered')
+    setPesanan(d => d.map(x => (x.id === id ? updated : x)))
   }
 
   const hapusPesanan = async (id: number) => {
@@ -193,22 +197,6 @@ export default function App({ user, onKeluar }: Props) {
   const autoOrderLowStock = async () => {
     const created = await api.autoOrderLowStock()
     setPesanan(d => [created, ...d])
-  }
-
-  const toggleOrderItemCheck = async (idPesanan: number, idBarang: number) => {
-    const { is_checked } = await api.toggleOrderItemCheck(idPesanan, idBarang)
-    setPesanan(list =>
-      list.map(p =>
-        p.id === idPesanan
-          ? {
-              ...p,
-              items: p.items.map(it =>
-                it.id_barang === idBarang ? { ...it, is_checked } : it
-              ),
-            }
-          : p
-      )
-    )
   }
 
   const terimaMasuk = async (m: BarangMasukBaru) => {
@@ -273,25 +261,32 @@ export default function App({ user, onKeluar }: Props) {
                 pesanan={pesanan}
                 barangMasuk={barangMasuk}
                 barangDigunakan={barangDigunakan}
-                cek={cek}
                 onBuka={pilihTab}
               />
             )}
             {tab === 'prakiraan' && user.role === 'MANAJEMEN' && <Prakiraan />}
             {tab === 'analitik' && user.role === 'MANAJEMEN' && (
-              <div className="card">
-                <p>
-                  Analisis pengeluaran, pemenuhan, pasokan supplier, dan prakiraan permintaan ada di dashboard
-                  Streamlit tim Data Science. Data di dashboard itu masih simulasi sampai data nyata Sultaf masuk.
-                </p>
-                {ANALITIK_URL ? (
-                  <button onClick={() => window.open(ANALITIK_URL, '_blank', 'noopener,noreferrer')}>
-                    Buka dashboard analitik
-                  </button>
-                ) : (
-                  <p style={{ color: 'var(--mut)' }}>Alamat dashboard analitik belum diatur (VITE_ANALYTICS_URL).</p>
-                )}
-              </div>
+              <>
+                <div className="card" style={{ marginBottom: 12 }}>
+                  <p style={{ margin: 0 }}>
+                    Dashboard ini disediakan tim Data Science. Datanya masih simulasi sampai data nyata Sultaf masuk.
+                  </p>
+                </div>
+                <iframe
+                  key={tema}
+                  title="Dashboard analitik belanja"
+                  src={urlEmbed(ANALITIK_URL, tema)}
+                  loading="lazy"
+                  style={{
+                    width: '100%',
+                    height: '80vh',
+                    minHeight: 600,
+                    border: '1px solid var(--line)',
+                    borderRadius: 12,
+                    background: 'transparent',
+                  }}
+                />
+              </>
             )}
             {tab === 'koki' &&
               (user.role === 'KOKI' || user.role === 'MANAJEMEN') && (
@@ -300,11 +295,9 @@ export default function App({ user, onKeluar }: Props) {
                   bahan={bahan}
                   suppliers={suppliers}
                   pesanan={pesanan}
-                  barangMasuk={barangMasuk}
                   barangDigunakan={barangDigunakan}
                   onTambahBarang={tambahBarang}
                   onBuatPesanan={buatPesanan}
-                  onTerimaMasuk={terimaMasuk}
                   onCatatDipakai={catatDipakai}
                 />
               )}
@@ -315,10 +308,11 @@ export default function App({ user, onKeluar }: Props) {
                 bahan={bahan}
                 suppliers={suppliers}
                 pesanan={pesanan}
+                barangMasuk={barangMasuk}
                 onBuatPesanan={buatPesanan}
                 onAutoOrder={autoOrderLowStock}
                 onHapusPesanan={hapusPesanan}
-                onToggleItemCheck={toggleOrderItemCheck}
+                onTandaiOrdered={tandaiOrdered}
                 onTerimaMasuk={terimaMasuk}
               />
             )}
@@ -326,16 +320,12 @@ export default function App({ user, onKeluar }: Props) {
             {tab === 'penerimaan' &&
               (user.role === 'LOGISTIK' || user.role === 'MANAJEMEN') && (
                 <PenerimaanBarang
-                  bahan={bahan}
+                  role={user.role}
                   suppliers={suppliers}
                   barangMasuk={barangMasuk}
-                  onTerimaMasuk={terimaMasuk}
                 />
               )}
 
-            {tab === 'checklist' && (user.role === 'LOGISTIK' || user.role === 'MANAJEMEN') && (
-              <Checklist role={user.role} cek={cek} onToggle={toggleCek} onTambah={tambahCek} />
-            )}
             {tab === 'supplier' && (
               <Supplier
                 role={user.role}
