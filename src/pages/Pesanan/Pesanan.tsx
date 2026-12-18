@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 
 import ListRow from '../../components/ListRow/ListRow'
 import KonfirmasiBelanja from './KonfirmasiBelanja'
+import PesananDetail from './PesananDetail'
 import RiwayatPesanan from './RiwayatPesanan'
 import { qty, tgl } from '../../utils/Format'
 import { normalisasiStatus, TIPE_STATUS } from '../../utils/StatusPesanan'
@@ -65,10 +66,14 @@ export default function Pesanan({
     void run(() => onHapusPesanan(id), 'Gagal menghapus pesanan')
   }
 
-  // Hanya Manajemen yang boleh meng-Acc bahwa barang sudah diterima.
-  const bolehTerimaBarang = role === 'MANAJEMEN'
+  // Manajemen dan Logistik boleh mengonfirmasi penerimaan barang.
+  const bolehTerimaBarang = role === 'MANAJEMEN' || role === 'LOGISTIK'
+
+  // Hanya Manajemen yang menandai ordered dan mengirim pesan belanja.
+  const bolehKelolaPesanan = role === 'MANAJEMEN'
 
   const [confirmOrderId, setConfirmOrderId] = useState<number | null>(null)
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null)
   const [tanggal, setTanggal] = useState(todayIso)
   const [catatan, setCatatan] = useState('')
   const [items, setItems] = useState<FlowItemInput[]>(() =>
@@ -105,8 +110,11 @@ export default function Pesanan({
     }
   })
 
+  // Logistik hanya melihat pesanan yang sudah ordered (draft belum untuk dibelanjakan).
   const activeOrders = daftarPesanan.filter(
-    p => p.status === 'ordered' || p.status === 'draft'
+    p =>
+      p.status === 'ordered' ||
+      (p.status === 'draft' && role !== 'LOGISTIK')
   )
 
   const pastOrders = daftarPesanan.filter(
@@ -114,6 +122,9 @@ export default function Pesanan({
   )
 
   const selectedOrder = activeOrders.find(p => p.id === confirmOrderId)
+  const detailOrder = activeOrders.find(
+    p => p.id === detailOrderId && p.status === 'ordered'
+  )
 
   const run = async (fn: () => Promise<void>, fallback: string) => {
     setError('')
@@ -181,6 +192,17 @@ export default function Pesanan({
     )
   }
 
+  if (detailOrder && bolehKelolaPesanan && !selectedOrder) {
+    return (
+      <PesananDetail
+        key={detailOrder.id}
+        order={detailOrder}
+        bolehKirim={bolehKelolaPesanan}
+        onBack={() => setDetailOrderId(null)}
+      />
+    )
+  }
+
   if (selectedOrder && bolehTerimaBarang) {
     return (
       <KonfirmasiBelanja
@@ -197,8 +219,9 @@ export default function Pesanan({
           try {
             await onTerimaMasuk(payload)
             setConfirmOrderId(null)
+            setDetailOrderId(null)
             setSukses(
-              `Pesanan #${payload.id_pesanan} sudah di-Acc dan masuk ke halaman Penerimaan.`
+              `Pesanan #${payload.id_pesanan} sudah dikonfirmasi, stok bertambah, dan pesanan pindah ke halaman Penerimaan.`
             )
           } finally {
             setBusy(false)
@@ -412,33 +435,45 @@ export default function Pesanan({
             <small>{tgl(p.tanggal)}</small>
             <div className="pesrow-isi">{ringkas(p)}</div>
             <div className="pesrow-aksi">
-            {bolehTerimaBarang && p.status === 'draft' && (
+            {bolehKelolaPesanan && p.status === 'draft' && (
               <button
                 disabled={busy}
                 onClick={() =>
-                  void run(
-                    () => onTandaiOrdered(p.id),
-                    'Gagal mengubah status pesanan.'
-                  )
+                  void run(async () => {
+                    await onTandaiOrdered(p.id)
+                    setSukses(
+                      `Pesanan #${p.id} ditandai ordered. Tekan "Buka pesanan" untuk mengirim pesan belanja ke Logistik.`
+                    )
+                  }, 'Gagal mengubah status pesanan.')
                 }
               >
                 Tandai ordered
               </button>
             )}
-            {bolehTerimaBarang && p.status === 'ordered' && (
+            {bolehKelolaPesanan && p.status === 'ordered' && (
               <button
                 disabled={busy}
-                onClick={() => setConfirmOrderId(p.id)}
+                onClick={() => {
+                  setSukses('')
+                  setDetailOrderId(p.id)
+                }}
               >
-                Buka penerimaan
+                Buka pesanan
               </button>
             )}
-            {!bolehTerimaBarang && (
-              <small>
-                {p.status === 'draft'
-                  ? 'Draft: menunggu Manajemen mengubah ke ordered.'
-                  : 'Menunggu Acc penerimaan dari Manajemen.'}
-              </small>
+            {role === 'LOGISTIK' && p.status === 'ordered' && (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setSukses('')
+                  setConfirmOrderId(p.id)
+                }}
+              >
+                Penerimaan pesanan
+              </button>
+            )}
+            {!bolehKelolaPesanan && p.status === 'draft' && (
+              <small>Draft: menunggu Manajemen mengubah ke ordered.</small>
             )}
             {bolehHapusPesanan && (role === 'MANAJEMEN' || p.status === 'draft') && (
               <button

@@ -93,11 +93,11 @@ export type PesananBaru = {
 export type BarangMasuk = {
   id: number
   id_pesanan: number | null
-  id_toko: number | null
-  nama_toko: string
+  id_toko?: number | null
+  nama_toko?: string
   tanggal: string
   total_biaya?: number
-  catatan: string
+  catatan?: string
   items: FlowLineItem[]
 }
 

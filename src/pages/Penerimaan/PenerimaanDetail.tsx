@@ -2,6 +2,11 @@ import type { Role } from '../../auth/role'
 import type { BarangMasuk } from '../../types'
 import { angka, qty, tgl } from '../../utils/Format'
 import { linkTelegram, linkWhatsApp } from '../../utils/Kontak'
+import {
+  kelompokPenerimaan,
+  pesanPenerimaan,
+  totalPenerimaan,
+} from '../../utils/Penerimaan'
 
 import '../Koki/Koki.css'
 import './PenerimaanDetail.css'
@@ -17,21 +22,13 @@ export default function PenerimaanDetail({
   penerimaan: m,
   onBack,
 }: Props) {
+  // Logistik dan Manajemen sama-sama melihat isi penerimaan.
+  // Kirim WhatsApp / Telegram tetap hanya untuk Manajemen.
   const bolehKirim = role === 'MANAJEMEN'
 
-  const total =
-    m.total_biaya ??
-    m.items.reduce((sum, i) => sum + i.jumlah * (i.harga_dibayar ?? 0), 0)
-
-  const pesan = [
-    `Penerimaan barang #${m.id}`,
-    `Toko: ${m.nama_toko}`,
-    `Tanggal: ${tgl(m.tanggal)}`,
-    '',
-    ...m.items.map(i => `- ${i.nama_barang}: ${qty(i.jumlah, i.satuan)}`),
-    ...(total > 0 ? ['', `Total: Rp ${angka(total)}`] : []),
-    ...(m.catatan ? ['', `Catatan: ${m.catatan}`] : []),
-  ].join('\n')
+  const kelompok = kelompokPenerimaan(m)
+  const total = totalPenerimaan(m)
+  const pesan = pesanPenerimaan(m)
 
   return (
     <>
@@ -52,10 +49,6 @@ export default function PenerimaanDetail({
 
         <dl className="pd-info">
           <div>
-            <dt>Toko</dt>
-            <dd>{m.nama_toko}</dd>
-          </div>
-          <div>
             <dt>Tanggal</dt>
             <dd>{tgl(m.tanggal)}</dd>
           </div>
@@ -63,6 +56,20 @@ export default function PenerimaanDetail({
             <div>
               <dt>Dari pesanan</dt>
               <dd>#{m.id_pesanan}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Jumlah toko</dt>
+            <dd>{kelompok.length}</dd>
+          </div>
+          <div>
+            <dt>Jumlah barang</dt>
+            <dd>{m.items.length}</dd>
+          </div>
+          {total > 0 && (
+            <div>
+              <dt>Total biaya</dt>
+              <dd>Rp {angka(total)}</dd>
             </div>
           )}
           {m.catatan && (
@@ -74,39 +81,54 @@ export default function PenerimaanDetail({
         </dl>
       </div>
 
-      <h2>Bahan yang diterima ({m.items.length})</h2>
-
-      <div className="card">
-        {m.items.length === 0 && (
+      {m.items.length === 0 && (
+        <div className="card">
           <div className="flow-kosong">Tidak ada bahan tercatat.</div>
-        )}
+        </div>
+      )}
 
-        {m.items.map(i => (
-          <div className="pd-baris" key={i.id_barang}>
-            <div>
-              <b>{i.nama_barang}</b>
-              {i.harga_dibayar != null && (
-                <small>
-                  Rp {angka(i.harga_dibayar)} / {i.satuan}
-                </small>
-              )}
-            </div>
-            <div className="pd-jumlah">
-              <b>{qty(i.jumlah, i.satuan)}</b>
-              {i.harga_dibayar != null && (
-                <small>Rp {angka(i.jumlah * i.harga_dibayar)}</small>
-              )}
-            </div>
-          </div>
-        ))}
+      {kelompok.map(k => (
+        <div key={k.nama}>
+          <h2>
+            {k.nama} ({k.items.length})
+          </h2>
 
-        {total > 0 && (
-          <div className="pd-total">
-            <span>Total biaya</span>
-            <b>Rp {angka(total)}</b>
+          <div className="card">
+            {k.items.map(i => (
+              <div className="pd-baris" key={`${i.id_barang}-${i.id_toko ?? 0}`}>
+                <div>
+                  <b>{i.nama_barang}</b>
+                  {i.harga_dibayar != null && (
+                    <small>
+                      Rp {angka(i.harga_dibayar)} / {i.satuan}
+                    </small>
+                  )}
+                </div>
+                <div className="pd-jumlah">
+                  <b>{qty(i.jumlah, i.satuan)}</b>
+                  {i.harga_dibayar != null && (
+                    <small>Rp {angka(i.jumlah * i.harga_dibayar)}</small>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {k.subtotal > 0 && (
+              <div className="pd-total">
+                <span>Subtotal toko ini</span>
+                <b>Rp {angka(k.subtotal)}</b>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      ))}
+
+      {total > 0 && (
+        <div className="card pd-total" style={{ marginTop: 12 }}>
+          <span>Total biaya</span>
+          <b>Rp {angka(total)}</b>
+        </div>
+      )}
 
       {bolehKirim && (
         <>
@@ -114,7 +136,7 @@ export default function PenerimaanDetail({
 
           <div className="card">
             <p className="koki-hint" style={{ marginTop: 0 }}>
-              Pesan berisi ringkasan penerimaan ini sudah terisi otomatis.
+              Pesan berisi ringkasan penerimaan per toko sudah terisi otomatis.
             </p>
 
             <div className="pd-aksi">
