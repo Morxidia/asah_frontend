@@ -93,7 +93,7 @@ export default function BahanForm({ suppliers, namaAda, onSimpan, onBatal }: Pro
                 checked={tokoIds.includes(s.id)}
                 onChange={() => toggleToko(s.id)}
               />
-              <span>{s.nama}{s.aktif ? '' : ' (nonaktif)'}</span>
+              <span>{s.nama}{s.status ? '' : ' (nonaktif)'}</span>
             </label>
           ))}
         </div>

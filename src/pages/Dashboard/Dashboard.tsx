@@ -49,7 +49,7 @@ export default function Dashboard({
   const sudahDipesan = menipis.filter(b => pendingIds.has(b.id)).length
   const tertua = pesananMenunggu.map(p => p.tanggal).sort()[0]
 
-  const tokoAktif = supplier.filter(s => s.aktif !== false).length
+  const tokoAktif = supplier.filter(s => s.status !== false).length
   const stokAman = bahan.length - menipis.length
 
   const aktivitas: Aktivitas[] = [

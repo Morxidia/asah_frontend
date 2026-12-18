@@ -1,5 +1,15 @@
 # PLAN.md — Implementation Roadmap
 
+## Sinkronisasi lokal Toko / AI — 18 Desember 2026
+
+- [x] Basis FE `origin/main` d5b7b79; pertahankan perubahan analitik mobile dan penerimaan tim.
+- [x] Kontrak toko menjadi `id, nama, jenis, telp, status, created_at`; status boolean menggantikan aktif.
+- [x] Form tambah/edit memakai jenis, telepon, dan status. Daftar/detail/dashboard membaca status baru.
+- [x] Supplier nonaktif dapat dilihat Manajemen, tetapi pemilih transaksi/bahan hanya menerima toko aktif.
+- [x] Database PostgreSQL API memakai relasi Toko 1—0..1 TokoAI 1—N UlasanToko. Endpoint FE tidak menyertakan profil AI; static key AI hanya untuk server.
+- [x] Build dengan Node 26 di Docker dan browser mobile 390x844 untuk Manajemen/Koki lulus tanpa exception.
+- [ ] Review PR API dan FE bersama sebelum merilis kontrak baru. Belum push/deploy.
+
 ## Phase 1: Project Setup & Database Schema
 - [x] Initialize web app project structure and database connection
 - [x] Create schema migration fixing PK/FKs, data types, and `end_of_day_leftover` from `AGENTS.md`

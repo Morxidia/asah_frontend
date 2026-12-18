@@ -114,7 +114,7 @@ export default function Supplier({
   const ql = q.toLowerCase()
 
   const hasilToko = suppliers.filter(s =>
-    `${s.nama} ${s.alamat ?? ''} ${s.kategori ?? ''}`
+    `${s.nama} ${s.jenis} ${s.telp}`
       .toLowerCase()
       .includes(ql)
   )
@@ -152,7 +152,7 @@ export default function Supplier({
           placeholder={
             sub === 'bahan'
               ? 'Cari bahan atau jenis…'
-              : 'Cari toko atau alamat…'
+              : 'Cari toko, jenis atau telepon…'
           }
           value={q}
           onChange={e => setQ(e.target.value)}
@@ -203,9 +203,9 @@ export default function Supplier({
             <ListRow
               key={s.id}
               judul={s.nama}
-              sub={s.alamat || s.kategori || s.linkToko || 'Alamat belum diisi'}
-              tag={s.aktif !== false ? 'Aktif' : 'Nonaktif'}
-              tipe={s.aktif !== false ? 'ok' : 'warn'}
+              sub={[s.jenis, s.telp].filter(Boolean).join(' · ')}
+              tag={s.status !== false ? 'Aktif' : 'Nonaktif'}
+              tipe={s.status !== false ? 'ok' : 'warn'}
               onClick={() => setTerpilihId(s.id)}
             />
           ))}

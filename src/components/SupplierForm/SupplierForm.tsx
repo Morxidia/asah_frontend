@@ -11,8 +11,9 @@ type Props = {
 
 export default function SupplierForm({ awal, onSimpan, onBatal }: Props) {
   const [nama, setNama] = useState(awal?.nama ?? '')
-  const [alamat, setAlamat] = useState(awal?.alamat ?? '')
-  const [linkToko, setLinkToko] = useState(awal?.linkToko ?? '')
+  const [jenis, setJenis] = useState(awal?.jenis ?? 'SUPPLIER')
+  const [status, setStatus] = useState(awal?.status ?? true)
+  const [telp, setTelp] = useState(awal?.telp ?? '')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -24,8 +25,9 @@ export default function SupplierForm({ awal, onSimpan, onBatal }: Props) {
     try {
       await onSimpan({
         nama: nama.trim(),
-        alamat: alamat.trim() || null,
-        linkToko: linkToko.trim() || null,
+        jenis: jenis.trim(),
+        status,
+        telp: telp.trim(),
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan toko.')
@@ -43,13 +45,21 @@ export default function SupplierForm({ awal, onSimpan, onBatal }: Props) {
       </label>
 
       <label className="form-field">
-        Alamat / Lokasi (opsional)
-        <input value={alamat} onChange={e => setAlamat(e.target.value)} placeholder="Contoh: Pasar Induk Kramat Jati" />
+        Jenis toko
+        <input required value={jenis} onChange={e => setJenis(e.target.value)} placeholder="Contoh: Supplier daging" />
       </label>
 
       <label className="form-field">
-        Link / Kontak WhatsApp (opsional)
-        <input value={linkToko} onChange={e => setLinkToko(e.target.value)} placeholder="https://wa.me/62812... atau no. telp" />
+        Telepon / WhatsApp (opsional)
+        <input value={telp} onChange={e => setTelp(e.target.value)} placeholder="Contoh: 081234567890" />
+      </label>
+
+      <label className="form-field">
+        Status toko
+        <select value={String(status)} onChange={e => setStatus(e.target.value === "true")}>
+          <option value="true">Aktif</option>
+          <option value="false">Nonaktif</option>
+        </select>
       </label>
 
       {error && <div className="form-error">{error}</div>}

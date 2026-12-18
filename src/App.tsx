@@ -256,7 +256,7 @@ export default function App({ user, onKeluar }: Props) {
                 <Koki
                   role={user.role}
                   bahan={bahan}
-                  suppliers={suppliers}
+                  suppliers={suppliers.filter(s => s.status)}
                   pesanan={pesanan}
                   barangDigunakan={barangDigunakan}
                   onTambahBarang={tambahBarang}
@@ -269,7 +269,7 @@ export default function App({ user, onKeluar }: Props) {
               <PesananPage
                 role={user.role}
                 bahan={bahan}
-                suppliers={suppliers}
+                suppliers={suppliers.filter(s => s.status)}
                 pesanan={pesanan}
                 barangMasuk={barangMasuk}
                 onBuatPesanan={buatPesanan}
