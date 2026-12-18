@@ -137,22 +137,22 @@ export default function SupplierDetail({
             <div className="detail-nama">{supplier.nama}</div>
 
             <div className="detail-sub">
-              {supplier.alamat || supplier.kategori || 'Alamat belum diisi'}
+              {supplier.jenis}
             </div>
           </div>
 
           <span
-            className={`detail-tag ${supplier.aktif !== false ? 'ok' : 'warn'}`}
+            className={`detail-tag ${supplier.status !== false ? 'ok' : 'warn'}`}
           >
-            {supplier.aktif !== false ? 'Aktif' : 'Nonaktif'}
+            {supplier.status !== false ? 'Aktif' : 'Nonaktif'}
           </span>
         </div>
 
         <div className="detail-aksi">
-          {formatLink(supplier.linkToko ?? supplier.telp) && (
+          {formatLink(supplier.telp) && (
             <a
               className="detail-btn wa"
-              href={formatLink(supplier.linkToko ?? supplier.telp)!}
+              href={formatLink(supplier.telp)!}
               target="_blank"
               rel="noreferrer"
             >

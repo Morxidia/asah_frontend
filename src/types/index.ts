@@ -11,19 +11,18 @@ export type Tema = 'terang' | 'gelap'
 export type Toko = {
   id: number
   nama: string
-  alamat?: string | null
-  linkToko?: string | null
-  jenis?: string
-  kategori?: string
-  telp?: string
-  aktif?: boolean
+  jenis: string
+  telp: string
+  status: boolean
+  created_at: string
 }
 
 export type Supplier = Toko
 export type SupplierBaru = {
   nama: string
-  alamat?: string | null
-  linkToko?: string | null
+  jenis: string
+  telp: string
+  status: boolean
 }
 
 export type TokoRef = {
