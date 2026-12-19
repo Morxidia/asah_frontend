@@ -16,12 +16,13 @@ export const MENU_ROLE: Record<Role, readonly Tab[]> = {
     'supplier',
   ],
 
-  MANAJEMEN: [
+    MANAJEMEN: [
     'dashboard',
     'koki',
     'pesanan',
     'penerimaan',
     'supplier',
+    'rekomendasi',
     'analitik',
     'prakiraan',
   ],

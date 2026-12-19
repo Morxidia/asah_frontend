@@ -5,6 +5,7 @@ import ListRow from '../../components/ListRow/ListRow'
 import type { Pesanan as PesananTipe } from '../../types'
 import { qty, tgl } from '../../utils/Format'
 import { normalisasiStatus, TIPE_STATUS } from '../../utils/StatusPesanan'
+import { namaTokoPesanan } from '../../utils/PesanBelanja'
 
 import '../Koki/Koki.css'
 import './Pesanan.css'
@@ -24,7 +25,7 @@ export default function RiwayatPesanan({ riwayat, onBack }: Props) {
 
   const hasil = kata
     ? riwayat.filter(p =>
-        `${p.id} ${p.nama_toko} ${p.tanggal} ${p.items
+        `${p.id} ${namaTokoPesanan(p)} ${p.tanggal} ${p.items
           .map(i => i.nama_barang)
           .join(' ')}`
           .toLowerCase()
@@ -74,7 +75,7 @@ export default function RiwayatPesanan({ riwayat, onBack }: Props) {
         {tampil.map(p => (
           <ListRow
             key={p.id}
-            judul={`Pesanan #${p.id} · ${p.nama_toko}`}
+            judul={`Pesanan #${p.id} · ${namaTokoPesanan(p)}`}
             sub={`${tgl(p.tanggal)} · ${p.items
               .map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`)
               .join(', ')}`}

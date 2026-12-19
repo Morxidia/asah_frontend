@@ -25,10 +25,10 @@ export function kelompokPenerimaan(m: BarangMasuk): KelompokPenerimaan[] {
   return [...peta.values()]
 }
 
-/** Nama toko untuk judul: satu toko -> namanya, lebih dari satu -> "Multi-toko". */
+/** Nama toko untuk judul: lebih dari satu barang -> "Multi-toko", selain itu nama tokonya. */
 export function namaTokoPenerimaan(m: BarangMasuk): string {
+  if (m.items.length > 1) return 'Multi-toko'
   const kelompok = kelompokPenerimaan(m)
-  if (kelompok.length > 1) return 'Multi-toko'
   return kelompok[0]?.nama ?? m.nama_toko ?? 'Tanpa toko'
 }
 
@@ -45,6 +45,14 @@ export function dariToko(m: BarangMasuk, idToko: number): boolean {
 /** Ringkasan barang satu baris untuk daftar. */
 export const ringkasBarang = (m: BarangMasuk): string =>
   m.items.map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`).join(', ')
+
+/** Baris keterangan di daftar riwayat: tanggal, asal pesanan, dan barang. */
+export const subPenerimaan = (m: BarangMasuk): string =>
+  [
+    tgl(m.tanggal),
+    ...(m.id_pesanan != null ? [`Dari pesanan #${m.id_pesanan}`] : []),
+    ringkasBarang(m),
+  ].join(' · ')
 
 /** Pesan ringkasan penerimaan untuk WhatsApp / Telegram. */
 export function pesanPenerimaan(m: BarangMasuk): string {

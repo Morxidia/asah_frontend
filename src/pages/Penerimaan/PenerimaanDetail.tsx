@@ -1,12 +1,7 @@
 import type { Role } from '../../auth/role'
 import type { BarangMasuk } from '../../types'
 import { angka, qty, tgl } from '../../utils/Format'
-import { linkTelegram, linkWhatsApp } from '../../utils/Kontak'
-import {
-  kelompokPenerimaan,
-  pesanPenerimaan,
-  totalPenerimaan,
-} from '../../utils/Penerimaan'
+import { kelompokPenerimaan, totalPenerimaan } from '../../utils/Penerimaan'
 
 import '../Koki/Koki.css'
 import './PenerimaanDetail.css'
@@ -17,18 +12,9 @@ type Props = {
   onBack: () => void
 }
 
-export default function PenerimaanDetail({
-  role,
-  penerimaan: m,
-  onBack,
-}: Props) {
-  // Logistik dan Manajemen sama-sama melihat isi penerimaan.
-  // Kirim WhatsApp / Telegram tetap hanya untuk Manajemen.
-  const bolehKirim = role === 'MANAJEMEN'
-
+export default function PenerimaanDetail({ penerimaan: m, onBack }: Props) {
   const kelompok = kelompokPenerimaan(m)
   const total = totalPenerimaan(m)
-  const pesan = pesanPenerimaan(m)
 
   return (
     <>
@@ -128,38 +114,6 @@ export default function PenerimaanDetail({
           <span>Total biaya</span>
           <b>Rp {angka(total)}</b>
         </div>
-      )}
-
-      {bolehKirim && (
-        <>
-          <h2>Hubungi / bagikan</h2>
-
-          <div className="card">
-            <p className="koki-hint" style={{ marginTop: 0 }}>
-              Pesan berisi ringkasan penerimaan per toko sudah terisi otomatis.
-            </p>
-
-            <div className="pd-aksi">
-              <a
-                className="pd-btn wa"
-                href={linkWhatsApp(pesan)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Buka WhatsApp
-              </a>
-
-              <a
-                className="pd-btn tg"
-                href={linkTelegram(pesan)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Buka Telegram
-              </a>
-            </div>
-          </div>
-        </>
       )}
     </>
   )

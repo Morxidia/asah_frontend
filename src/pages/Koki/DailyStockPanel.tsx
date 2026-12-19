@@ -6,6 +6,7 @@ import BahanForm from '../../components/BahanForm/BahanForm'
 import StokRow from '../../components/StokRow/StokRow'
 import { qty, statusStok, tgl } from '../../utils/Format'
 import { normalisasiStatus } from '../../utils/StatusPesanan'
+import BahanDetail from './BahanDetail'
 import FlowItemsEditor from './FlowItemsEditor'
 
 import type {
@@ -54,6 +55,7 @@ export default function DailyStockPanel({
 }: Props) {
   const [sub, setSub] = useState<DailyTab>('stok')
   const [formBarang, setFormBarang] = useState(false)
+  const [detailId, setDetailId] = useState<number | null>(null)
   const [sukses, setSukses] = useState('')
 
   const [pakaiTanggal, setPakaiTanggal] = useState(todayIso)
@@ -72,18 +74,11 @@ export default function DailyStockPanel({
   )
 
   const quickOrder = async (b: Barang) => {
-    const tokoId = b.toko[0]?.id ?? suppliers[0]?.id
-
-    if (!tokoId) {
-      return onError('Hubungkan barang ini ke toko terlebih dahulu.')
-    }
-
     onError('')
     onBusy(true)
 
     try {
       await onBuatPesanan({
-        id_toko: tokoId,
         tanggal: todayIso(),
         catatan: `Restock ${b.nama}`,
         items: [
@@ -126,6 +121,18 @@ export default function DailyStockPanel({
     } finally {
       onBusy(false)
     }
+  }
+
+  const bahanDetail = detailId === null ? undefined : bahan.find(b => b.id === detailId)
+
+  if (bahanDetail) {
+    return (
+      <BahanDetail
+        key={bahanDetail.id}
+        bahan={bahanDetail}
+        onKembali={() => setDetailId(null)}
+      />
+    )
   }
 
   if (formBarang && role === 'MANAJEMEN') {
@@ -201,18 +208,19 @@ export default function DailyStockPanel({
               const status = statusStok(b.stock, b.min_stok)
               const menipis = status.tipe !== 'ok'
               const sudahDipesan = pendingBarangIds.has(b.id)
-              const tokoNama =
-                b.toko.map(t => t.nama).join(', ') || 'Belum ada toko'
               const kurang = Math.max(Math.ceil(b.min_stok - b.stock), 1)
 
               return (
                 <StokRow
                   key={b.id}
                   nama={b.nama}
-                  toko={tokoNama}
                   tersedia={qty(b.stock, b.satuan)}
                   minimum={qty(b.min_stok, b.satuan)}
                   status={status}
+                  onBuka={() => {
+                    setDetailId(b.id)
+                    window.scrollTo({ top: 0 })
+                  }}
                 >
                   {menipis && (
                     <button

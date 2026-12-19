@@ -7,6 +7,12 @@ export type KelompokToko = {
   estimasi: number
 }
 
+/** Nama toko untuk judul pesanan: lebih dari satu barang -> "Multi-toko", selain itu nama tokonya. */
+export function namaTokoPesanan(p: Pesanan): string {
+  if (p.items.length > 1) return 'Multi-toko'
+  return p.items[0]?.nama_toko || p.nama_toko
+}
+
 /** Kelompokkan barang pesanan per toko (barang tanpa toko memakai toko pesanan). */
 export function kelompokPerToko(p: Pesanan): KelompokToko[] {
   const peta = new Map<string, KelompokToko>()

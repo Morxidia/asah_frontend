@@ -1,0 +1,140 @@
+.tms {
+  position: relative;
+}
+
+.tms-kotak {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.tms-kosong {
+  color: var(--mut);
+  font-size: 14px;
+}
+
+.tms-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 12px;
+  border-radius: 999px;
+  background: var(--pri2);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.tms .tms-chip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mut);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tms .tms-chip-x:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.tms .tms-buka {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.tms-panel {
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.tms .tms-cari {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.tms-daftar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
+.tms .tms-opsi {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tms .tms-opsi:hover {
+  background: var(--pri2);
+}
+
+.tms .tms-opsi input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--pri);
+  cursor: pointer;
+}
+
+.tms .tms-opsi span {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.tms-nihil {
+  padding: 12px 8px;
+}

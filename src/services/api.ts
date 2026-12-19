@@ -1,5 +1,5 @@
 import type {
-  Barang,
+  BarangApi,
   BarangBaru,
   BarangDigunakan,
   BarangDigunakanBaru,
@@ -157,9 +157,11 @@ export const api = {
     }),
 
   // Barang
-  listBarang: () => list<Barang>('/api/barang'),
+  listBarang: () => list<BarangApi>('/api/barang'),
+  /** Detail satu barang, termasuk daftar toko pemasoknya. */
+  getBarang: (id: number) => request<BarangApi>(`/api/barang/${id}`),
   createBarang: (body: BarangBaru) =>
-    request<Barang>('/api/barang', {
+    request<BarangApi>('/api/barang', {
       method: 'POST',
       body: JSON.stringify(body),
     }),

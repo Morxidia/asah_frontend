@@ -4,6 +4,7 @@ export type Tab =
   | 'pesanan'
   | 'penerimaan'
   | 'supplier'
+  | 'rekomendasi'
   | 'analitik'
   | 'prakiraan'
 export type Tema = 'terang' | 'gelap'
@@ -40,6 +41,8 @@ export type Barang = {
   satuan: string
   toko: TokoRef[]
 }
+
+export type BarangApi = Omit<Barang, 'toko'> & { toko?: TokoRef[] }
 
 export type BarangBaru = {
   nama: string

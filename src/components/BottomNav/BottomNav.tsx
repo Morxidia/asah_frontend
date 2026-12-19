@@ -90,6 +90,15 @@ const menu: Item[] = [
     ),
   },
   {
+    id: 'rekomendasi',
+    label: 'Rekomendasi AI',
+    ikon: (
+      <Ikon>
+        <path d="M12 3l2.6 5.4 5.9.9-4.3 4.1 1 5.9L12 16.5 6.8 19.3l1-5.9L3.5 9.3l5.9-.9L12 3z" />
+      </Ikon>
+    ),
+  },
+  {
     id: 'analitik',
     label: 'Analitik',
     ikon: (
@@ -110,7 +119,7 @@ const IkonLainnya = (
 )
 
 /** Menu yang dilipat ke "Lainnya" untuk Manajemen (menu terlalu padat di HP). */
-const LIPAT: Tab[] = ['supplier', 'analitik', 'prakiraan']
+const LIPAT: Tab[] = ['supplier', 'rekomendasi', 'analitik', 'prakiraan']
 
 type Props = {
   aktif: Tab

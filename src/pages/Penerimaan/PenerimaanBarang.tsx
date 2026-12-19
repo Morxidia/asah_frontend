@@ -1,8 +1,7 @@
 import { useState } from 'react'
 
 import ListRow from '../../components/ListRow/ListRow'
-import { tgl } from '../../utils/Format'
-import { namaTokoPenerimaan, ringkasBarang } from '../../utils/Penerimaan'
+import { namaTokoPenerimaan, subPenerimaan } from '../../utils/Penerimaan'
 import PenerimaanDetail from './PenerimaanDetail'
 import RiwayatPenerimaan from './RiwayatPenerimaan'
 
@@ -49,7 +48,7 @@ export default function PenerimaanBarang({
 
   return (
     <>
-      <h2>Riwayat penerimaan ({barangMasuk.length})</h2>
+      <h2>Riwayat pesanan & penerimaan ({barangMasuk.length})</h2>
 
       <div className="card">
         {barangMasuk.length === 0 && (
@@ -63,7 +62,7 @@ export default function PenerimaanBarang({
           <ListRow
             key={m.id}
             judul={`Penerimaan #${m.id} · ${namaTokoPenerimaan(m)}`}
-            sub={`${tgl(m.tanggal)} · ${ringkasBarang(m)}`}
+            sub={subPenerimaan(m)}
             tag="Diterima"
             tipe="ok"
             onClick={() => setDetailId(m.id)}

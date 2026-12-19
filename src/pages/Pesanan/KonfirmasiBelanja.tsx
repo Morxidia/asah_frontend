@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import type { Role } from '../../auth/role'
 import { api } from '../../services/api'
 import { angka, tgl } from '../../utils/Format'
+import { namaTokoPesanan } from '../../utils/PesanBelanja'
 
 import type {
   BarangMasuk,
@@ -258,7 +259,7 @@ export default function KonfirmasiBelanja({
         <b>Penerimaan pesanan #{order.id}</b>
 
         <div style={{ color: 'var(--mut)', fontSize: 13, marginTop: 2 }}>
-          {order.nama_toko} · dipesan {tgl(order.tanggal)}
+          {namaTokoPesanan(order)} · dipesan {tgl(order.tanggal)}
         </div>
       </div>
 

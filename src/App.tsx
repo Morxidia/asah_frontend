@@ -1,6 +1,6 @@
 import PenerimaanBarang from './pages/Penerimaan/PenerimaanBarang'
 import { bolehBukaTab, TAB_AWAL } from './auth/role'
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import './App.css'
 import BottomNav from './components/BottomNav/BottomNav'
 import ThemeToggle from './components/Theme/Theme'
@@ -11,14 +11,17 @@ import Supplier from './pages/Supplier/Supplier'
 import Prakiraan from './pages/Prakiraan/Prakiraan'
 import Analitik from './pages/Analitik/Analitik'
 import ChatBot from './components/ChatBot/ChatBox'
+import RekomendasiToko from './pages/RekomendasiToko/RekomendasiToko'
 import { api, type AuthUser } from './services/api'
 import type {
   Barang,
+  BarangApi,
   BarangBaru,
   BarangDigunakan,
   BarangDigunakanBaru,
   BarangMasuk,
   BarangMasukBaru,
+  FlowItemInput,
   Pesanan,
   PesananBaru,
   Supplier as SupplierTipe,
@@ -33,6 +36,7 @@ const judul: Record<Tab, string> = {
   pesanan: 'Pesanan & Belanja',
   penerimaan: 'Penerimaan Barang',
   supplier: 'Master Bahan & Toko',
+  rekomendasi: 'Rekomendasi Toko dari AI Engineer',
   analitik: 'Analitik Belanja',
   prakiraan: 'Prakiraan & Prediksi Stok',
 }
@@ -53,14 +57,54 @@ const bacaTema = (): Tema => {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'gelap' : 'terang'
 }
 
-const fetchAllData = (role: AuthUser['role']) => {
+const PESAN_RELASI_GAGAL =
+  'Sebagian daftar toko untuk bahan gagal dimuat, jadi nama toko di beberapa bahan mungkin kosong. Muat ulang halaman.'
+
+// id barang -> id toko yang menjualnya
+type Relasi = Record<number, number[]>
+
+// Jumlah request detail barang yang berjalan bersamaan
+const BATAS_PARALEL = 8
+
+/**
+ * GET /api/barang hanya mengirim ringkasan bahan tanpa daftar toko. Bila server
+ * sudah mengirim `toko` yang terisi di daftar itu, data tersebut dipakai dan
+ * tidak ada request tambahan. Jika tidak, daftar toko tiap bahan diambil dari
+ * GET /api/barang/:id (dibatasi BATAS_PARALEL request sekaligus).
+ */
+async function muatRelasi(
+  barang: BarangApi[]
+): Promise<{ relasi: Relasi; gagal: boolean }> {
+  if (barang.some(b => Array.isArray(b.toko) && b.toko.length > 0)) return { relasi: {}, gagal: false }
+
+  const relasi: Relasi = {}
+  let gagal = false
+  let berikut = 0
+
+  const pekerja = async () => {
+    while (berikut < barang.length) {
+      const b = barang[berikut++]
+      try {
+        const detail = await api.getBarang(b.id)
+        relasi[b.id] = (detail.toko ?? []).map(t => t.id)
+      } catch {
+        gagal = true
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(BATAS_PARALEL, barang.length) }, pekerja))
+  return { relasi, gagal }
+}
+
+const fetchAllData = async (role: AuthUser['role']) => {
   const bolehLihatBarangMasuk =
     role === 'LOGISTIK' || role === 'MANAJEMEN'
 
   const bolehLihatStokHarian =
     role === 'KOKI' || role === 'MANAJEMEN'
 
-  return Promise.all([
+  const [t, b, p, m, d] = await Promise.all([
     api.listToko(),
     api.listBarang(),
     api.listPesanan(),
@@ -73,6 +117,9 @@ const fetchAllData = (role: AuthUser['role']) => {
       ? api.listBarangDigunakan()
       : Promise.resolve<BarangDigunakan[]>([]),
   ])
+
+  const { relasi, gagal } = await muatRelasi(b)
+  return { t, b, p, m, d, relasi, gagal }
 }
 
 type Props = { user: AuthUser; onKeluar: () => void }
@@ -80,7 +127,8 @@ type Props = { user: AuthUser; onKeluar: () => void }
 export default function App({ user, onKeluar }: Props) {
   const [tab, setTab] = useState<Tab>(TAB_AWAL[user.role])
   const [suppliers, setSuppliers] = useState<SupplierTipe[]>([])
-  const [bahan, setBahan] = useState<Barang[]>([])
+  const [bahanApi, setBahan] = useState<BarangApi[]>([])
+  const [relasi, setRelasi] = useState<Relasi>({})
   const [pesanan, setPesanan] = useState<Pesanan[]>([])
   const [barangMasuk, setBarangMasuk] = useState<BarangMasuk[]>([])
   const [barangDigunakan, setBarangDigunakan] = useState<BarangDigunakan[]>([])
@@ -103,12 +151,28 @@ export default function App({ user, onKeluar }: Props) {
     }
   }, [tema])
 
+  // Barang lengkap dengan daftar toko (dari server bila ada, jika tidak dari relasi).
+  const bahan = useMemo<Barang[]>(
+    () =>
+      bahanApi.map(b => ({
+        ...b,
+        toko:
+          (b.toko && b.toko.length > 0 ? b.toko : undefined) ??
+          (relasi[b.id] ?? []).flatMap(id => {
+            const s = suppliers.find(x => x.id === id)
+            return s ? [{ id: s.id, nama: s.nama }] : []
+          }),
+      })),
+    [bahanApi, relasi, suppliers]
+  )
+
   const muatSemua = useCallback(async () => {
     try {
-      const [t, b, p, m, d] = await fetchAllData(user.role)
-      setApiError('')
+      const { t, b, p, m, d, relasi: r, gagal } = await fetchAllData(user.role)
+      setApiError(gagal ? PESAN_RELASI_GAGAL : '')
       setSuppliers(t)
       setBahan(b)
+      setRelasi(r)
       setPesanan(p)
       setBarangMasuk(m)
       setBarangDigunakan(d)
@@ -126,11 +190,12 @@ export default function App({ user, onKeluar }: Props) {
   useEffect(() => {
     let active = true
     fetchAllData(user.role)
-      .then(([t, b, p, m, d]) => {
+      .then(({ t, b, p, m, d, relasi: r, gagal }) => {
         if (!active) return
-        setApiError('')
+        setApiError(gagal ? PESAN_RELASI_GAGAL : '')
         setSuppliers(t)
         setBahan(b)
+        setRelasi(r)
         setPesanan(p)
         setBarangMasuk(m)
         setBarangDigunakan(d)
@@ -154,12 +219,37 @@ export default function App({ user, onKeluar }: Props) {
   const tambahBarang = async (b: BarangBaru) => {
     const created = await api.createBarang(b)
     setBahan(d => [...d, created])
+    setRelasi(r => ({ ...r, [created.id]: b.toko_ids }))
+  }
+
+  // Tanpa id_toko, API menaruh semua item di toko aktif pertama. Karena itu toko
+  // tiap item ditetapkan di sini dari toko yang menjual bahan tersebut, sehingga
+  // pesanan berisi bahan dari toko berbeda otomatis menjadi multi-toko.
+  const tetapkanToko = (items: FlowItemInput[]): FlowItemInput[] => {
+    const tanpaToko: string[] = []
+    const hasil = items.map(it => {
+      if (it.id_toko != null) return it
+      const b = bahan.find(x => x.id === it.id_barang)
+      const idToko = b?.toko[0]?.id
+      if (idToko == null) {
+        tanpaToko.push(b?.nama ?? `Bahan #${it.id_barang}`)
+        return it
+      }
+      return { ...it, id_toko: idToko }
+    })
+    if (tanpaToko.length > 0) {
+      throw new Error(
+        `Bahan berikut belum terhubung ke toko: ${tanpaToko.join(', ')}. ` +
+          'Tautkan dulu di menu Master Bahan & Toko, atau muat ulang halaman bila daftar toko gagal dimuat.'
+      )
+    }
+    return hasil
   }
 
   // API selalu membuat pesanan baru sebagai draft. Untuk Manajemen, langsung
   // dinaikkan ke ordered lewat PATCH /api/pesanan/:id/status.
   const buatPesanan = async (p: PesananBaru) => {
-    const created = await api.createPesanan(p)
+    const created = await api.createPesanan({ ...p, items: tetapkanToko(p.items) })
     setPesanan(d => [created, ...d])
 
     if (user.role === 'MANAJEMEN') {
@@ -206,11 +296,13 @@ export default function App({ user, onKeluar }: Props) {
 
   const linkBarang = async (idToko: number, idBarang: number) => {
     await api.linkBarangToko(idToko, idBarang)
+    setRelasi(r => ({ ...r, [idBarang]: [...new Set([...(r[idBarang] ?? []), idToko])] }))
     setBahan(await api.listBarang())
   }
 
   const unlinkBarang = async (idToko: number, idBarang: number) => {
     await api.unlinkBarangToko(idToko, idBarang)
+    setRelasi(r => ({ ...r, [idBarang]: (r[idBarang] ?? []).filter(id => id !== idToko) }))
     setBahan(await api.listBarang())
   }
 
@@ -250,6 +342,7 @@ export default function App({ user, onKeluar }: Props) {
               />
             )}
             {tab === 'prakiraan' && user.role === 'MANAJEMEN' && <Prakiraan />}
+            {tab === 'rekomendasi' && user.role === 'MANAJEMEN' && <RekomendasiToko tema={tema} />}
             {tab === 'analitik' && user.role === 'MANAJEMEN' && <Analitik tema={tema} />}
             {tab === 'koki' &&
               (user.role === 'KOKI' || user.role === 'MANAJEMEN') && (

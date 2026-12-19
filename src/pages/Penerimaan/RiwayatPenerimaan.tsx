@@ -3,8 +3,7 @@ import { useState } from 'react'
 import ListRow from '../../components/ListRow/ListRow'
 
 import type { BarangMasuk } from '../../types'
-import { tgl } from '../../utils/Format'
-import { namaTokoPenerimaan, ringkasBarang } from '../../utils/Penerimaan'
+import { namaTokoPenerimaan, subPenerimaan } from '../../utils/Penerimaan'
 
 import '../Koki/Koki.css'
 
@@ -50,7 +49,7 @@ export default function RiwayatPenerimaan({ riwayat, onPilih, onBack }: Props) {
         Kembali ke penerimaan barang
       </button>
 
-      <h2>Semua riwayat penerimaan ({riwayat.length})</h2>
+      <h2>Semua riwayat pesanan & penerimaan ({riwayat.length})</h2>
 
       <label className="flow-field" style={{ marginBottom: 12 }}>
         Cari riwayat
@@ -75,7 +74,7 @@ export default function RiwayatPenerimaan({ riwayat, onPilih, onBack }: Props) {
           <ListRow
             key={m.id}
             judul={`Penerimaan #${m.id} · ${namaTokoPenerimaan(m)}`}
-            sub={`${tgl(m.tanggal)} · ${ringkasBarang(m)}`}
+            sub={subPenerimaan(m)}
             tag="Diterima"
             tipe="ok"
             onClick={() => onPilih(m.id)}

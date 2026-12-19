@@ -1,0 +1,129 @@
+.ka-window h3 {
+  margin: 0 0 8px;
+}
+
+.ka-window p {
+  margin: 0 0 10px;
+  color: var(--mut);
+  font-size: 14px;
+}
+
+.ka-daftar {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.ka-daftar li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.ka-daftar li:last-child {
+  border-bottom: 0;
+}
+
+.ka-daftar small {
+  color: var(--mut);
+  text-align: right;
+}
+
+.ka-aksi {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+button.ka-bahaya {
+  background: var(--bad);
+}
+
+.ka-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.ka-modal {
+  width: 100%;
+  max-width: 420px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.ka-modal h3 {
+  margin: 0 0 8px;
+}
+
+.ka-modal p {
+  margin: 0 0 10px;
+  color: var(--mut);
+  font-size: 14px;
+}
+
+.ka-semua {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.ka-cek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.ka-cek > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.ka-cek input[type='checkbox'],
+.ka-semua input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--pri);
+}
+
+.ka-jumlah {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 13px;
+  color: var(--mut);
+}
+
+.ka-jumlah input {
+  width: 72px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  text-align: right;
+}
+
+.ka-daftar li.ka-off {
+  opacity: 0.5;
+}
+
+.ka-daftar li {
+  align-items: center;
+}
