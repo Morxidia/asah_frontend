@@ -3,7 +3,7 @@ import { useState } from 'react'
 import ListRow from '../../components/ListRow/ListRow'
 
 import type { BarangMasuk } from '../../types'
-import { qty, tgl } from '../../utils/Format'
+import { namaTokoPenerimaan, subPenerimaan } from '../../utils/Penerimaan'
 
 import '../Koki/Koki.css'
 
@@ -23,8 +23,8 @@ export default function RiwayatPenerimaan({ riwayat, onPilih, onBack }: Props) {
 
   const hasil = kata
     ? riwayat.filter(m =>
-        `${m.id} ${m.nama_toko} ${m.tanggal} ${m.items
-          .map(i => i.nama_barang)
+        `${m.id} ${m.id_pesanan ?? ''} ${namaTokoPenerimaan(m)} ${m.tanggal} ${m.items
+          .map(i => `${i.nama_barang} ${i.nama_toko ?? ''}`)
           .join(' ')}`
           .toLowerCase()
           .includes(kata)
@@ -49,7 +49,7 @@ export default function RiwayatPenerimaan({ riwayat, onPilih, onBack }: Props) {
         Kembali ke penerimaan barang
       </button>
 
-      <h2>Semua riwayat penerimaan ({riwayat.length})</h2>
+      <h2>Semua riwayat pesanan & penerimaan ({riwayat.length})</h2>
 
       <label className="flow-field" style={{ marginBottom: 12 }}>
         Cari riwayat
@@ -73,10 +73,8 @@ export default function RiwayatPenerimaan({ riwayat, onPilih, onBack }: Props) {
         {tampil.map(m => (
           <ListRow
             key={m.id}
-            judul={`Penerimaan #${m.id} · ${m.nama_toko}`}
-            sub={`${tgl(m.tanggal)} · ${m.items
-              .map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`)
-              .join(', ')}`}
+            judul={`Penerimaan #${m.id} · ${namaTokoPenerimaan(m)}`}
+            sub={subPenerimaan(m)}
             tag="Diterima"
             tipe="ok"
             onClick={() => onPilih(m.id)}

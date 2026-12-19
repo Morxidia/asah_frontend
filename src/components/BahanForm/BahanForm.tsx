@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import TokoMultiSelect from '../TokoMultiSelect/TokoMultiSelect'
 import type { BarangBaru, Supplier } from '../../types'
 import './BahanForm.css'
 
@@ -23,16 +24,12 @@ const pilihanSatuan = ['kg', 'liter', 'butir', 'pak', 'pcs']
 export default function BahanForm({ suppliers, namaAda, onSimpan, onBatal }: Props) {
   const [nama, setNama] = useState('')
   const [jenis, setJenis] = useState(pilihanJenis[0])
-  const [tokoIds, setTokoIds] = useState<number[]>(suppliers[0] ? [suppliers[0].id] : [])
+  const [tokoIds, setTokoIds] = useState<number[]>([])
   const [satuan, setSatuan] = useState(pilihanSatuan[0])
   const [stok, setStok] = useState('')
   const [min, setMin] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-
-  const toggleToko = (id: number) => {
-    setTokoIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
-  }
 
   const simpan = async (e: FormEvent) => {
     e.preventDefault()
@@ -85,18 +82,12 @@ export default function BahanForm({ suppliers, namaAda, onSimpan, onBatal }: Pro
 
       <div className="bf-field">
         <span>Toko / Supplier (Barang dan Toko)</span>
-        <div className="bf-toko-list">
-          {suppliers.map(s => (
-            <label key={s.id} className="bf-toko-item">
-              <input
-                type="checkbox"
-                checked={tokoIds.includes(s.id)}
-                onChange={() => toggleToko(s.id)}
-              />
-              <span>{s.nama}{s.aktif ? '' : ' (nonaktif)'}</span>
-            </label>
-          ))}
-        </div>
+        <TokoMultiSelect
+          toko={suppliers}
+          value={tokoIds}
+          onChange={setTokoIds}
+          placeholder="Belum ada toko dipilih. Cari dan centang toko di bawah."
+        />
       </div>
 
       <div className="bf-dua">

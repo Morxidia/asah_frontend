@@ -1,0 +1,82 @@
+.pdp-kepala {
+  margin-bottom: 4px;
+}
+
+.pdp-judul {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pdp-info {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pdp-info > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.pdp-info dt {
+  color: var(--mut);
+}
+
+.pdp-info dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.pdp-baris {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pdp-baris:last-of-type {
+  border-bottom: 0;
+}
+
+.pdp-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.pdp-aksi {
+  display: flex;
+  gap: 8px;
+}
+
+.pdp-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pdp-btn.wa {
+  background: var(--ok);
+}
+
+.pdp-btn.tg {
+  background: var(--pri);
+}

@@ -64,6 +64,32 @@
   color: var(--bad);
 }
 
+/* Baris yang bisa dibuka: nama bahan menjadi tombol, seluruh baris bisa diklik */
+.stokrow.klik {
+  cursor: pointer;
+}
+
+button.sr-buka {
+  background: none;
+  color: inherit;
+  padding: 0;
+  min-height: 0;
+  border-radius: 4px;
+  font-weight: 400;
+  text-align: left;
+  align-items: flex-start;
+}
+
+.sr-buka b::after {
+  content: '\203A';
+  margin-left: 6px;
+  color: var(--mut);
+}
+
+.stokrow.klik:hover .sr-buka b {
+  text-decoration: underline;
+}
+
 /* Tombol "Sudah dipesan": putih berbingkai, bukan tombol aksi */
 button.outline {
   background: var(--card);

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import ListRow from '../../components/ListRow/ListRow'
-import { qty, tgl } from '../../utils/Format'
+import { namaTokoPenerimaan, subPenerimaan } from '../../utils/Penerimaan'
 import PenerimaanDetail from './PenerimaanDetail'
 import RiwayatPenerimaan from './RiwayatPenerimaan'
 
@@ -48,23 +48,21 @@ export default function PenerimaanBarang({
 
   return (
     <>
-      <h2>Riwayat penerimaan ({barangMasuk.length})</h2>
+      <h2>Riwayat pesanan & penerimaan ({barangMasuk.length})</h2>
 
       <div className="card">
         {barangMasuk.length === 0 && (
           <div className="flow-kosong">
-            Belum ada penerimaan. Pesanan yang di-Acc oleh Manajemen di halaman
-            Pesanan akan muncul di sini.
+            Belum ada penerimaan. Pesanan yang sudah dikonfirmasi penerimaannya
+            di halaman Pesanan akan muncul di sini.
           </div>
         )}
 
         {barangMasuk.slice(0, BATAS_RIWAYAT).map(m => (
           <ListRow
             key={m.id}
-            judul={`Penerimaan #${m.id} · ${m.nama_toko}`}
-            sub={`${tgl(m.tanggal)} · ${m.items
-              .map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`)
-              .join(', ')}`}
+            judul={`Penerimaan #${m.id} · ${namaTokoPenerimaan(m)}`}
+            sub={subPenerimaan(m)}
             tag="Diterima"
             tipe="ok"
             onClick={() => setDetailId(m.id)}

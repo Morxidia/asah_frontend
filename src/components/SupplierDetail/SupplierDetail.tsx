@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { dariToko } from '../../utils/Penerimaan'
 import ListRow from '../ListRow/ListRow'
 import { normalisasiStatus, TIPE_STATUS } from '../../utils/StatusPesanan'
 
@@ -69,7 +70,7 @@ export default function SupplierDetail({
   )
 
   const masukToko = semuaMasuk.filter(
-    m => m.id_toko === supplier.id
+    m => dariToko(m, supplier.id)
   )
 
   const [pilihBarangId, setPilihBarangId] = useState<number>(

@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import type { Role } from '../../auth/role'
 import { api } from '../../services/api'
 import { angka, tgl } from '../../utils/Format'
+import { namaTokoPesanan } from '../../utils/PesanBelanja'
 
 import type {
   BarangMasuk,
@@ -79,7 +80,7 @@ export default function KonfirmasiBelanja({
   onBack,
   onConfirm,
 }: Props) {
-  const bolehTerima = role === 'MANAJEMEN'
+  const bolehTerima = role === 'MANAJEMEN' || role === 'LOGISTIK'
 
   const [lines, setLines] = useState<ActualLine[]>(() =>
     order.items.map(it => {
@@ -167,7 +168,7 @@ export default function KonfirmasiBelanja({
     e.preventDefault()
 
     if (!bolehTerima) {
-      setError('Hanya akun Manajemen yang dapat meng-Acc penerimaan barang.')
+      setError('Hanya akun Manajemen atau Logistik yang dapat mengonfirmasi penerimaan barang.')
       return
     }
 
@@ -193,7 +194,7 @@ export default function KonfirmasiBelanja({
 
     if (
       !window.confirm(
-        `Acc pesanan #${order.id} sebagai sudah diterima? Stok akan bertambah dan pesanan pindah ke halaman Penerimaan.`
+        `Konfirmasi penerimaan pesanan #${order.id}? Stok akan bertambah dan pesanan pindah ke halaman Penerimaan.`
       )
     ) {
       return
@@ -258,7 +259,7 @@ export default function KonfirmasiBelanja({
         <b>Penerimaan pesanan #{order.id}</b>
 
         <div style={{ color: 'var(--mut)', fontSize: 13, marginTop: 2 }}>
-          {order.nama_toko} · dipesan {tgl(order.tanggal)}
+          {namaTokoPesanan(order)} · dipesan {tgl(order.tanggal)}
         </div>
       </div>
 
@@ -365,7 +366,7 @@ export default function KonfirmasiBelanja({
             ? 'Menyimpan…'
             : masihMemuat
               ? 'Mengambil harga…'
-              : ' konfirmasi pesanan'}
+              : 'Konfirmasi penerimaan'}
         </button>
       </div>
     </form>

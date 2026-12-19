@@ -1,4 +1,5 @@
 import ListRow from '../../components/ListRow/ListRow'
+import { namaTokoPenerimaan } from '../../utils/Penerimaan'
 import type {
   Barang,
   BarangDigunakan,
@@ -55,7 +56,7 @@ export default function Dashboard({
   const aktivitas: Aktivitas[] = [
     ...barangMasuk.map(m => ({
       kunci: `m-${m.id}`,
-      judul: `Diterima dari ${m.nama_toko}`,
+      judul: `Diterima dari ${namaTokoPenerimaan(m)}`,
       sub: m.items.map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`).join(', '),
       tanggal: m.tanggal,
     })),

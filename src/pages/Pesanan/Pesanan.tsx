@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 
-import ListRow from '../../components/ListRow/ListRow'
+import KonfirmasiAksi from './KonfirmasiAksi'
+import './KonfirmasiAksi.css'
 import KonfirmasiBelanja from './KonfirmasiBelanja'
-import RiwayatPesanan from './RiwayatPesanan'
-import { qty, tgl } from '../../utils/Format'
+import PesananDetail from './PesananDetail'
+import { angka, qty, tgl } from '../../utils/Format'
 import { normalisasiStatus, TIPE_STATUS } from '../../utils/StatusPesanan'
+import { namaTokoPesanan } from '../../utils/PesanBelanja'
 
 import type { Role } from '../../auth/role'
 
@@ -22,8 +24,6 @@ import type {
 import '../Koki/Koki.css'
 import './Pesanan.css'
 
-const BATAS_RIWAYAT = 5
-
 type Props = {
   role: Role
   bahan: Barang[]
@@ -39,6 +39,12 @@ type Props = {
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
+// Saran jumlah: selisih ke batas minimum (minimal sebesar batas minimum bila stok pas di batas).
+const jumlahSaran = (b: Barang): number => {
+  const kurang = b.min_stok - b.stock
+  return Math.max(kurang > 0 ? kurang : b.min_stok, 1)
+}
+
 export default function Pesanan({
   role,
   bahan,
@@ -46,7 +52,6 @@ export default function Pesanan({
   pesanan,
   barangMasuk,
   onBuatPesanan,
-  onAutoOrder,
   onHapusPesanan,
   onTandaiOrdered,
   onTerimaMasuk,
@@ -57,25 +62,25 @@ export default function Pesanan({
   const bolehHapusPesanan =
     role === 'KOKI' || role === 'MANAJEMEN'
 
-  const hapus = (id: number) => {
-    if (!window.confirm(`Hapus Pesanan #${id}? Tindakan ini tidak bisa dibatalkan.`)) {
-      return
-    }
+  const [hapusId, setHapusId] = useState<number | null>(null)
+  const [autoBuka, setAutoBuka] = useState(false)
+  // Pilihan di checklist stok menipis: id barang -> dicentang + jumlah pesan
+  const [pilih, setPilih] = useState<Record<number, { on: boolean; jumlah: string }>>({})
 
-    void run(() => onHapusPesanan(id), 'Gagal menghapus pesanan')
-  }
+  // Manajemen dan Logistik boleh mengonfirmasi penerimaan barang.
+  const bolehTerimaBarang = role === 'MANAJEMEN' || role === 'LOGISTIK'
 
-  // Hanya Manajemen yang boleh meng-Acc bahwa barang sudah diterima.
-  const bolehTerimaBarang = role === 'MANAJEMEN'
+  // Hanya Manajemen yang menandai ordered dan mengirim pesan belanja.
+  const bolehKelolaPesanan = role === 'MANAJEMEN'
 
   const [confirmOrderId, setConfirmOrderId] = useState<number | null>(null)
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null)
   const [tanggal, setTanggal] = useState(todayIso)
   const [catatan, setCatatan] = useState('')
   const [items, setItems] = useState<FlowItemInput[]>(() =>
     bahan[0]
       ? [{
           id_barang: bahan[0].id,
-          id_toko: bahan[0].toko[0]?.id ?? suppliers[0]?.id ?? null,
           jumlah: 1,
         }]
       : []
@@ -83,7 +88,6 @@ export default function Pesanan({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [formBuka, setFormBuka] = useState(false)
-  const [lihatRiwayat, setLihatRiwayat] = useState(false)
   const [sukses, setSukses] = useState('')
 
   // Pesanan yang sudah punya catatan penerimaan dianggap selesai,
@@ -105,15 +109,17 @@ export default function Pesanan({
     }
   })
 
+  // Logistik hanya melihat pesanan yang sudah ordered (draft belum untuk dibelanjakan).
   const activeOrders = daftarPesanan.filter(
-    p => p.status === 'ordered' || p.status === 'draft'
-  )
-
-  const pastOrders = daftarPesanan.filter(
-    p => p.status === 'completed' || p.status === 'cancelled'
+    p =>
+      p.status === 'ordered' ||
+      (p.status === 'draft' && role !== 'LOGISTIK')
   )
 
   const selectedOrder = activeOrders.find(p => p.id === confirmOrderId)
+  const detailOrder = activeOrders.find(
+    p => p.id === detailOrderId && p.status === 'ordered'
+  )
 
   const run = async (fn: () => Promise<void>, fallback: string) => {
     setError('')
@@ -138,7 +144,6 @@ export default function Pesanan({
       ...prev,
       {
         id_barang: candidate.id,
-        id_toko: candidate.toko[0]?.id ?? suppliers[0]?.id ?? null,
         jumlah: 1,
       },
     ])
@@ -172,11 +177,13 @@ export default function Pesanan({
     }, 'Gagal menyimpan pesanan.')
   }
 
-  if (lihatRiwayat) {
+  if (detailOrder && bolehKelolaPesanan && !selectedOrder) {
     return (
-      <RiwayatPesanan
-        riwayat={pastOrders}
-        onBack={() => setLihatRiwayat(false)}
+      <PesananDetail
+        key={detailOrder.id}
+        order={detailOrder}
+        bolehKirim={bolehKelolaPesanan}
+        onBack={() => setDetailOrderId(null)}
       />
     )
   }
@@ -197,8 +204,9 @@ export default function Pesanan({
           try {
             await onTerimaMasuk(payload)
             setConfirmOrderId(null)
+            setDetailOrderId(null)
             setSukses(
-              `Pesanan #${payload.id_pesanan} sudah di-Acc dan masuk ke halaman Penerimaan.`
+              `Pesanan #${payload.id_pesanan} sudah dikonfirmasi, stok bertambah, dan pesanan pindah ke halaman Penerimaan.`
             )
           } finally {
             setBusy(false)
@@ -208,14 +216,154 @@ export default function Pesanan({
     )
   }
 
+  if (hapusId !== null) {
+    const target = daftarPesanan.find(p => p.id === hapusId)
+    return (
+      <KonfirmasiAksi
+        judul={`Hapus Pesanan #${hapusId}?`}
+        labelKonfirmasi="Ya, hapus pesanan"
+        bahaya
+        busy={busy}
+        error={error}
+        onBatal={() => { setError(''); setHapusId(null) }}
+        onKonfirmasi={() =>
+          void run(async () => {
+            await onHapusPesanan(hapusId)
+            setHapusId(null)
+            setSukses(`Pesanan #${hapusId} dihapus.`)
+          }, 'Gagal menghapus pesanan')
+        }
+      >
+        <p>Tindakan ini tidak bisa dibatalkan.</p>
+        {target && (
+          <ul className="ka-daftar">
+            {target.items.map(i => (
+              <li key={i.id_barang}>
+                <span>{i.nama_barang}</span>
+                <small>{qty(i.jumlah, i.satuan)}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </KonfirmasiAksi>
+    )
+  }
+
+  const menipis = bahan.filter(b => b.stock <= b.min_stok)
+  const jumlahDipilih = menipis.filter(b => pilih[b.id]?.on).length
+
   const ringkas = (p: PesananTipe) =>
     p.items.map(i => `${i.nama_barang} ${qty(i.jumlah, i.satuan)}`).join(', ')
 
-  const jumlahToko = (p: PesananTipe) =>
-    new Set(p.items.map(i => i.id_toko ?? p.id_toko)).size
-
   return (
     <>
+      {autoBuka && (
+        <div className="ka-overlay" onClick={() => !busy && setAutoBuka(false)}>
+          <div
+            className="card ka-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ka-judul"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 id="ka-judul">Buat pesanan dari stok menipis</h3>
+
+            {menipis.length === 0 ? (
+              <p>Tidak ada bahan yang stoknya menipis.</p>
+            ) : (
+              <>
+                <p>Centang bahan yang mau dipesan dan sesuaikan jumlahnya bila perlu.</p>
+
+                <label className="ka-semua">
+                  <input
+                    type="checkbox"
+                    checked={jumlahDipilih === menipis.length}
+                    ref={el => {
+                      if (el) el.indeterminate = jumlahDipilih > 0 && jumlahDipilih < menipis.length
+                    }}
+                    disabled={busy}
+                    onChange={e =>
+                      setPilih(p =>
+                        Object.fromEntries(
+                          menipis.map(b => [b.id, { jumlah: p[b.id]?.jumlah ?? String(jumlahSaran(b)), on: e.target.checked }])
+                        )
+                      )
+                    }
+                  />
+                  <b>Pilih semua ({jumlahDipilih}/{menipis.length})</b>
+                </label>
+
+                <ul className="ka-daftar">
+                  {menipis.map(b => {
+                    const row = pilih[b.id] ?? { on: false, jumlah: String(jumlahSaran(b)) }
+                    return (
+                      <li key={b.id} className={row.on ? '' : 'ka-off'}>
+                        <label className="ka-cek">
+                          <input
+                            type="checkbox"
+                            checked={row.on}
+                            disabled={busy}
+                            onChange={e => setPilih(p => ({ ...p, [b.id]: { ...row, on: e.target.checked } }))}
+                          />
+                          <span>
+                            {b.nama}
+                            <small>stok {angka(b.stock)} / min {qty(b.min_stok, b.satuan)}</small>
+                          </span>
+                        </label>
+                        <span className="ka-jumlah">
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="any"
+                            value={row.jumlah}
+                            disabled={busy || !row.on}
+                            aria-label={`Jumlah ${b.nama}`}
+                            onChange={e => setPilih(p => ({ ...p, [b.id]: { ...row, jumlah: e.target.value } }))}
+                          />
+                          {b.satuan}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>
+            )}
+
+            {error && <div className="flow-error">{error}</div>}
+
+            <div className="ka-aksi">
+              <button type="button" className="ghost" disabled={busy} onClick={() => setAutoBuka(false)}>
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busy || jumlahDipilih === 0}
+                onClick={() => {
+                  const terpilih = menipis.filter(b => pilih[b.id]?.on)
+                  const itemsBaru = terpilih.map(b => ({ id_barang: b.id, jumlah: Number(pilih[b.id].jumlah) }))
+                  if (itemsBaru.some(i => !Number.isFinite(i.jumlah) || i.jumlah <= 0)) {
+                    setError('Jumlah setiap bahan yang dicentang harus lebih dari 0.')
+                    return
+                  }
+                  void run(async () => {
+                    await onBuatPesanan({
+                      tanggal: todayIso(),
+                      catatan: 'Dari stok menipis',
+                      items: itemsBaru,
+                    })
+                    setAutoBuka(false)
+                    setSukses(`Pesanan dari stok menipis tersimpan (${itemsBaru.length} bahan).`)
+                  }, 'Gagal membuat pesanan dari stok menipis.')
+                }}
+              >
+                {busy ? 'Memproses…' : `Buat pesanan (${jumlahDipilih} bahan)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {sukses && (
         <div className="notif-ok" role="status">
           {sukses}
@@ -240,10 +388,15 @@ export default function Pesanan({
               disabled={busy}
               onClick={() => {
                 setSukses('')
-                void run(async () => {
-                  await onAutoOrder()
-                  setSukses('Pesanan dari stok menipis tersimpan.')
-                }, 'Gagal buat pesanan otomatis.')
+                setError('')
+                setPilih(
+                  Object.fromEntries(
+                    bahan
+                      .filter(b => b.stock <= b.min_stok)
+                      .map(b => [b.id, { on: true, jumlah: String(jumlahSaran(b)) }])
+                  )
+                )
+                setAutoBuka(true)
               }}
             >
               Buat dari stok menipis
@@ -290,42 +443,12 @@ export default function Pesanan({
                       <select
                         value={it.id_barang}
                         onChange={e => {
-                          const idBarang = Number(e.target.value)
-                          const b = bahan.find(x => x.id === idBarang)
-
-                          updateRow(idx, {
-                            id_barang: idBarang,
-                            id_toko:
-                              b?.toko[0]?.id ??
-                              it.id_toko ??
-                              suppliers[0]?.id ??
-                              null,
-                          })
+                          updateRow(idx, { id_barang: Number(e.target.value) })
                         }}
                       >
                         {bahan.map(b => (
                           <option key={b.id} value={b.id}>
                             {b.nama}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="flow-field">
-                      Toko tujuan
-                      <select
-                        value={it.id_toko ?? ''}
-                        onChange={e =>
-                          updateRow(idx, {
-                            id_toko: e.target.value
-                              ? Number(e.target.value)
-                              : null,
-                          })
-                        }
-                      >
-                        {suppliers.map(sp => (
-                          <option key={sp.id} value={sp.id}>
-                            {sp.nama}
                           </option>
                         ))}
                       </select>
@@ -407,44 +530,60 @@ export default function Pesanan({
               </span>
             </div>
             <div className="pesrow-toko">
-              {jumlahToko(p) > 1 ? 'Multi-toko' : p.nama_toko}
+              {namaTokoPesanan(p)}
             </div>
             <small>{tgl(p.tanggal)}</small>
             <div className="pesrow-isi">{ringkas(p)}</div>
             <div className="pesrow-aksi">
-            {bolehTerimaBarang && p.status === 'draft' && (
+            {bolehKelolaPesanan && p.status === 'draft' && (
               <button
                 disabled={busy}
                 onClick={() =>
-                  void run(
-                    () => onTandaiOrdered(p.id),
-                    'Gagal mengubah status pesanan.'
-                  )
+                  void run(async () => {
+                    await onTandaiOrdered(p.id)
+                    setSukses(
+                      `Pesanan #${p.id} ditandai ordered. Tekan "Buka pesanan" untuk mengirim pesan belanja ke Logistik.`
+                    )
+                  }, 'Gagal mengubah status pesanan.')
                 }
               >
                 Tandai ordered
               </button>
             )}
-            {bolehTerimaBarang && p.status === 'ordered' && (
+            {bolehKelolaPesanan && p.status === 'ordered' && (
               <button
                 disabled={busy}
-                onClick={() => setConfirmOrderId(p.id)}
+                onClick={() => {
+                  setSukses('')
+                  setDetailOrderId(p.id)
+                }}
               >
-                Buka penerimaan
+                Buka pesanan
               </button>
             )}
-            {!bolehTerimaBarang && (
-              <small>
-                {p.status === 'draft'
-                  ? 'Draft: menunggu Manajemen mengubah ke ordered.'
-                  : 'Menunggu Acc penerimaan dari Manajemen.'}
-              </small>
+            {role === 'LOGISTIK' && p.status === 'ordered' && (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setSukses('')
+                  setConfirmOrderId(p.id)
+                }}
+              >
+                Penerimaan pesanan
+              </button>
+            )}
+            {!bolehKelolaPesanan && p.status === 'draft' && (
+              <small>Draft: menunggu Manajemen mengubah ke ordered.</small>
             )}
             {bolehHapusPesanan && (role === 'MANAJEMEN' || p.status === 'draft') && (
               <button
                 className="ghost"
                 disabled={busy}
-                onClick={() => hapus(p.id)}
+                onClick={() => {
+                  setSukses('')
+                  setError('')
+                  setHapusId(p.id)
+                }}
               >
                 Hapus
               </button>
@@ -454,33 +593,9 @@ export default function Pesanan({
         ))}
       </div>
 
-      {pastOrders.length > 0 && (
-        <>
-          <h2>Riwayat pesanan</h2>
-
-          <div className="card">
-            {pastOrders.slice(0, BATAS_RIWAYAT).map(p => (
-              <ListRow
-                key={p.id}
-                judul={`Pesanan #${p.id} · ${jumlahToko(p) > 1 ? 'Multi-toko' : p.nama_toko}`}
-                sub={`${tgl(p.tanggal)} · ${ringkas(p)}`}
-                tag={p.status}
-                tipe={TIPE_STATUS[p.status]}
-              />
-            ))}
-
-            {pastOrders.length > BATAS_RIWAYAT && (
-              <button
-                className="ghost"
-                style={{ width: '100%', marginTop: 12 }}
-                onClick={() => setLihatRiwayat(true)}
-              >
-                Lihat semua riwayat ({pastOrders.length})
-              </button>
-            )}
-          </div>
-        </>
-      )}
+      <p className="koki-hint">
+        Pesanan yang sudah diterima tercatat di riwayat halaman Penerimaan.
+      </p>
     </>
   )
 }
